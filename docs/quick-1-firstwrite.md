@@ -52,10 +52,16 @@
 
 ### 2.2 ビルド
 
-```powershell
-PS C:\vb6816d> ssh pi@<host> mkdir -p vb6816d
-PS C:\vb6816d> scp -r pi User fw2.jlp pi@<host>:vb6816d/
-```
+GitHub のこのリポジトリから、次のファイルを Raspberry Pi に置く (転送の方法は問わない)。pi と User は同じ並びにする。
+
+| ファイル | Raspberry Pi の置き場所 |
+|---|---|
+| pi/ (中のファイルすべて) | ~/vb6816d/pi/ |
+| User/jlisp.c、User/jlisp.h | ~/vb6816d/User/ |
+| fw2.jlp | ~/vb6816d/ |
+| vbisp-arm64 か vbisp-armhf (make できないときだけ) | ~/vb6816d/ |
+
+Raspberry Pi の端末で:
 
 ```sh
 $ cd ~/vb6816d/pi && make && cp vbisp .. && cd ..
@@ -95,7 +101,7 @@ $ sudo ./vbisp --backup-dir unit1 write fw2.jlp | tee unit1/write.log
 - 読み書きの間は `.` が増えていく。`..., retry` の行は通信の誤りをやり直しただけ。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがある。`.` が増えていれば止まっていないので、中断せずに待つ
 - `nothing written` が出たら何も書いていない。[詳しい版の 1.10 節](guide-1-firstwrite.md#110-困ったとき) を見る
 - write の途中でスイッチを切ったり、Ctrl+C で止めたりしない。`STOPPED at` が出たら `sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻す ([2.5 節](#25-購入時の状態に戻す-restore))
-- check のあと、backup.bin を PC にコピーする: `mkdir C:\vb6816d\unit1` のあと `scp pi@<host>:vb6816d/unit1/backup.bin C:\vb6816d\unit1\`
+- check のあと、Raspberry Pi の ~/vb6816d/unit1/backup.bin を PC の C:\vb6816d\unit1\backup.bin にコピーする (転送の方法は問わない。第 2 部で使う)
 
 write のあと本製品は起動して全点灯します。「スマートライト」のあと「フェードアウト」「フェードイン」を認識すれば成功です。スイッチを切り、Raspberry Pi の線から外します。
 
@@ -115,7 +121,7 @@ $ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/r
 
 - 戻したあとは、追加の音声、COM ポート、キーボードの機能が無くなる (jlmon も使えなくなる)
 - 第 2 部の jlmon の flash や patch で、この 17 セクタの外を書いた個体は、その部分が戻らない
-- 別の個体の backup.bin では何もせずに止まる。Raspberry Pi の backup.bin が無ければ、PC にコピーしたものを unit1 に戻す
+- 別の個体の backup.bin では何もせずに止まる。Raspberry Pi の backup.bin が無ければ、PC にコピーしたもの (C:\vb6816d\unit1\backup.bin) を ~/vb6816d/unit1/ に戻す
 - 表示の例は [詳しい版の 1.9 節](guide-1-firstwrite.md#19-購入時の状態に戻す-restore)
 
 ---

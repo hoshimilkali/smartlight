@@ -7,7 +7,7 @@
 | 1 (この文書) | Raspberry Pi で初回の書き込みをする (購入時のファームウェアの控えも作る) | vbisp (Raspberry Pi) | 改造と配線のあと約 10 分 |
 | 2 ([第 2 部](guide-2-jlmon.md)) | PC の USB から、ファームウェアの読み出しと書き込みを行う (控えの登録も行う) | jlmon (Windows 11) | 約 10 分 |
 
-Raspberry Pi (ssh、scp、sudo) と Windows 11 (PowerShell) の操作に慣れている人を想定しています。
+Raspberry Pi (端末、sudo、PC とのファイルのやり取り) と Windows 11 (PowerShell) の操作に慣れている人を想定しています。
 
 追加の音声と機能は次のとおりです。
 
@@ -113,16 +113,18 @@ PS C:\vb6816d> .\jlmon.exe status
 
 ### 1.2 Raspberry Pi にファイルを置く
 
-**入力** (PC の PowerShell。`<host>` は Raspberry Pi のアドレスか名前):
+GitHub のこのリポジトリから、次のファイルを Raspberry Pi の ~/vb6816d (ホームディレクトリの下の vb6816d) に置きます。転送の方法は問いません。
 
-```powershell
-PS C:\vb6816d> ssh pi@<host> mkdir -p vb6816d
-PS C:\vb6816d> scp -r pi User fw2.jlp pi@<host>:vb6816d/
-```
+| ファイル | Raspberry Pi の置き場所 |
+|---|---|
+| pi/ (フォルダの中のファイルすべて) | ~/vb6816d/pi/ |
+| User/jlisp.c、User/jlisp.h | ~/vb6816d/User/ |
+| fw2.jlp | ~/vb6816d/ |
+| vbisp-arm64 か vbisp-armhf (make できないときだけ。下を参照) | ~/vb6816d/ |
 
-pi と User は、C:\vb6816d の下に同じ並びで置いておきます (User には jlisp.c と jlisp.h だけがあればよい)。
+pi と User は、~/vb6816d の下に同じ並びで置きます (pi の Makefile が ../User/jlisp.c を使うため)。
 
-**入力** (Raspberry Pi に ssh でログインして操作する。本製品にはつながない):
+**入力** (Raspberry Pi の端末。本製品にはつながない):
 
 ```sh
 $ cd ~/vb6816d/pi
@@ -228,12 +230,8 @@ read 1: ...................... 512KB in 38102 ms
 
 ### 1.5 backup.bin を PC へコピーする
 
-**入力** (PC の PowerShell):
-
-```powershell
-PS C:\> mkdir C:\vb6816d\unit1
-PS C:\> scp pi@<host>:vb6816d/unit1/backup.bin C:\vb6816d\unit1\
-```
+Raspberry Pi の ~/vb6816d/unit1/backup.bin を、PC の C:\vb6816d\unit1\backup.bin にコピーします (unit1 のフォルダは PC に作る)。転送の方法は問いません。
+第 2 部の jlmon は、このファイルを C:\vb6816d\unit1\backup.bin として使います。
 
 ### 1.6 書かずに試す (--dry-run、約 80 秒)
 
@@ -289,7 +287,7 @@ fw2.jlp で書いたままの個体なら、これで購入時の状態に戻り
 
 - **jlmon (第 2 部) の flash や patch で、この 17 セクタの外を書いた個体は、その部分が戻りません。** restore のあとは常駐のモニタも無くなるので、jlmon では読み書きできなくなります
 - backup.bin は、その個体の check で作ったものを使います。別の個体の backup.bin では何もせずに止まります
-- Raspberry Pi の unit1/backup.bin が無くなっていたら、1.5 節で PC にコピーしたものを unit1 に戻します (`scp C:\vb6816d\unit1\backup.bin pi@<host>:vb6816d/unit1/`)
+- Raspberry Pi の unit1/backup.bin が無くなっていたら、1.5 節で PC にコピーしたもの (C:\vb6816d\unit1\backup.bin) を、Raspberry Pi の ~/vb6816d/unit1/ に戻します
 
 **操作**: 本製品を 1.1 節のとおり Raspberry Pi につなぎ、スイッチを切っておきます。
 
