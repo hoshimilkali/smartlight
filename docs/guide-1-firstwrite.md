@@ -293,7 +293,7 @@ fw2.jlp で書いたままの個体なら、これで購入時の状態に戻り
 
 **操作**: 本製品を 1.1 節のとおり Raspberry Pi につなぎ、スイッチを切っておきます。
 
-**入力** (まず書かずに試す。約 80 秒):
+**入力** (まず書かずに試す。約 80 秒。やり直しが多いと 4-5 分):
 
 ```sh
 $ cd ~/vb6816d
@@ -308,7 +308,7 @@ $ sudo ./vbisp --backup-dir unit1 --dry-run restore fw2.jlp unit1/backup.bin | t
 dry run: 17 sectors would be restored
 ```
 
-**入力** (戻す。約 130 秒。途中でスイッチを切ったり、Ctrl+C で止めたりしないでください):
+**入力** (戻す。約 130 秒。やり直しが多いと 7 分ほど。途中でスイッチを切ったり、Ctrl+C で止めたりしないでください):
 
 ```sh
 $ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/restore.log
@@ -320,11 +320,13 @@ $ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/r
 0x04000: ................. written and verified (crc 370B)
 (全部で 17 行)
 17 sectors restored
+verify: ................................ 512KB in 37800 ms
 verify: 128 sectors match
 reset sent; the app starts
 ```
 
 どちらのコマンドでも、1.4 節と同じ 1.-5. の順でスイッチを操作します。`17 sectors restored` と `verify: 128 sectors match` が出れば成功です。
+`17 sectors restored` のあと、書いた結果を確かめるために 512KB をもう一度読みます (`verify:` の行)。全部が購入時に空だったセクタ (0x60000-0x6A000) は、消去だけなので `.` が 1 つです。
 戻したあとの本製品は、購入時と同じく追加の音声に反応せず、PC の USB につないでも COM ポートやキーボードになりません。
 
 | 表示 | 意味 |

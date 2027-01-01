@@ -110,8 +110,8 @@ $ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/r
 
 | コマンド | 時間 | 成功の目印 |
 |---|---|---|
-| --dry-run restore | 約 80 秒 | `dry run: 17 sectors would be restored` |
-| restore | 約 130 秒 | `17 sectors restored` と `verify: 128 sectors match` |
+| --dry-run restore | 約 80 秒 (やり直しが多いと 4-5 分) | `dry run: 17 sectors would be restored` |
+| restore | 約 130 秒 (やり直しが多いと 7 分ほど) | `17 sectors restored` と `verify: 128 sectors match` |
 
 - 戻したあとは、追加の音声、COM ポート、キーボードの機能が無くなる (jlmon も使えなくなる)
 - 第 2 部の jlmon の flash や patch で、この 17 セクタの外を書いた個体は、その部分が戻らない
