@@ -60,7 +60,7 @@ PS> gcc -O2 -Wall -o jlmon.exe jlmon.c mon.c serial.c fileio.c ..\..\pi\patch.c 
   これは pid.codes の「Test PID」で、ほかの機器と同じ番号になることがあります。テストの環境の外では使わないでください
   (https://pid.codes/1209/0001/ 、https://pid.codes/1209/0002/)
 - 電源を入れると、常駐のモニタが先に動き、PC の USB につないだときは約 3 秒、PC からの接続を待ちます。そのあいだは音声を受け付けません
-- 購入時のファームウェアの控え (backup.bin) は、書き込みのあとでは作り直せません。必ず PC などにも残してください
+- 購入時のファームウェアの控え (backup.bin) は、書き込みのあとでは作り直せません。必ず PC などにも残してください。backup.bin で購入時の状態に戻す方法は [簡略版の 2.5 節](docs/quick-1-firstwrite.md#25-購入時の状態に戻す-restore) と [詳しい版の 1.9 節](docs/guide-1-firstwrite.md#19-購入時の状態に戻す-restore)
 - ソースのコメントには、公開していない設計の文書 (docs/pi-firstwrite.md、docs/loader-protocol.md、docs/progress.md、CLAUDE.md など) の名前が出てきます
 
 ## 確認の状況
