@@ -51,10 +51,10 @@ Windows 11 の PC を使います。次のファイルを PC に置きます。
 | ファイル | PC の置き場所 | 内容 |
 |---|---|---|
 | vbpc.exe | C:\vb6816d\ | USB で読み書きする道具 (ビルド済み) |
-| fw3.jlp | C:\vb6816d\ | 差分のファイル (第 1 部で使ったものと同じ) |
+| fw4.jlp | C:\vb6816d\ | 差分のファイル (第 1 部で使ったものと同じ) |
 | backup.bin | C:\vb6816d\unit1\ | 第 1 部の 1.5 節でコピーした、購入時のファームウェアの控え |
 
-vbpc.exe と fw3.jlp は、GitHub のこのリポジトリから取ります。ブラウザで取るときは、リポジトリのページの「Code」ボタンから「Download ZIP」を選び、ZIP の中のフォルダの中身を C:\vb6816d に展開します。git で取るときは、次のようにします (`<リポジトリの URL>` は「Code」ボタンに表示される URL)。
+vbpc.exe と fw4.jlp は、GitHub のこのリポジトリから取ります。ブラウザで取るときは、リポジトリのページの「Code」ボタンから「Download ZIP」を選び、ZIP の中のフォルダの中身を C:\vb6816d に展開します。git で取るときは、次のようにします (`<リポジトリの URL>` は「Code」ボタンに表示される URL)。
 
 ```powershell
 PS C:\> git clone <リポジトリの URL> C:\vb6816d
@@ -100,20 +100,20 @@ PS C:\vb6816d> .\vbpc.exe status
 **入力**:
 
 ```powershell
-PS C:\vb6816d> .\vbpc.exe register unit1\backup.bin fw3.jlp
+PS C:\vb6816d> .\vbpc.exe register unit1\backup.bin fw4.jlp
 ```
 
 **表示** (成功):
 
 ```text
-[INFO] patch fw3.jlp: 17 sectors
+[INFO] patch fw4.jlp: 17 sectors
 [INFO] original firmware registered as dump\orig\0123456789abcdef0123.bin
 ```
 
 - ファイルの名前は個体識別番号です。もう一度実行すると `is already registered with the same content` と出ます (これも成功)
 - `is not the original firmware of the patch (SHA-256 differs); not registered` が出たら、指定したファイルが購入時のファームウェアではありません。backup.bin を指定してください
 
-登録しておくと、購入時のファームウェアに対する差分のファイル (例: fw3.jlp) を使って、`.\vbpc.exe patch fw3.jlp` で書き込みができるようになります。
+登録しておくと、購入時のファームウェアに対する差分のファイル (例: fw4.jlp) を使って、`.\vbpc.exe patch fw4.jlp` で書き込みができるようになります。
 
 ### 2.5 ファイルに読み出す (read)
 
@@ -209,7 +209,7 @@ PS C:\vb6816d> .\vbpc.exe flash dump\unit1_a.bin
 PS C:\vb6816d> .\vbpc.exe flash --force --dry-run unit1\backup.bin
 ```
 
-**表示** (fw3.jlp を書いたままの個体の例。数は個体と使い方で違う):
+**表示** (fw4.jlp を書いたままの個体の例。数は個体と使い方で違う):
 
 ```text
 [WARN] 0x04000 main: protected, differs from the file (not written)
@@ -254,7 +254,7 @@ PS C:\vb6816d> .\vbpc.exe flash --force unit1\backup.bin
 
 ```sh
 $ cd ~/vb6816d
-$ sudo ./vbpi --backup-dir unit1 --dry-run restore fw3.jlp unit1/backup.bin | tee unit1/restore_dry.log
+$ sudo ./vbpi --backup-dir unit1 --dry-run restore fw4.jlp unit1/backup.bin | tee unit1/restore_dry.log
 ```
 
 **表示** (手順 1 のあとの例。途中の行は省略):
@@ -269,7 +269,7 @@ dry run: 4 sectors would be restored
 **入力** (戻す。途中でスイッチを切ったり、Ctrl+C で止めたりしないでください):
 
 ```sh
-$ sudo ./vbpi --backup-dir unit1 restore fw3.jlp unit1/backup.bin | tee unit1/restore.log
+$ sudo ./vbpi --backup-dir unit1 restore fw4.jlp unit1/backup.bin | tee unit1/restore.log
 ```
 
 **表示** (成功。途中の行は省略):
@@ -304,7 +304,9 @@ reset sent; the app starts
 | vbpc.exe を起動できない | ダウンロードしたファイルのブロック | `Unblock-File .\vbpc.exe` |
 | `[ERROR] no COM port appeared in 90 s` | 本製品を差し直していない。第 1 部の 1.0 節の配線の誤り。USB ハブを通している | vbpc を起動したあとに差し直す。PC に直接差す |
 | 「不明な USB デバイス (デバイス記述子要求の失敗)」 | Raspberry Pi の線が残っている。DP+ と DP- が逆 | Raspberry Pi の線を外す。[第 1 部](guide-1-firstwrite.md) の 1.0 節の配線を確かめる |
-| 差しても LED が点滅しない | USB がつながっていない (第 1 部の 1.0 節の配線の誤り、USB ハブ)。fw2.jlp を書いた個体 (点滅しない版) | PC に直接差す。fw2.jlp の個体は README の手順で fw3.jlp にする |
+| 差しても LED が点滅しない | USB がつながっていない (第 1 部の 1.0 節の配線の誤り、USB ハブ)。fw2.jlp を書いた個体 (点滅しない版) | PC に直接差す。fw2.jlp の個体は README の手順で fw4.jlp にする |
+| 点滅するが、デバイス マネージャーに何も出ず、vbpc もつながらない | USB 3 の青いポートに直接差した (本製品の差し込み部は基板の縁の形で、相性が悪いことがある) | 延長ケーブルを通して差す。または黒い (USB 2.0) ポートに差す |
+| 点滅のあと消えたままで、音声に反応しない | fw3.jlp を書いた個体で、PC との接続が成り立たなかった | 差し直す (上の行の対処)。README の手順で fw4.jlp にする |
 | `[ERROR] the monitor did not answer MON on COMn` | 接続が遅れた | vbpc を起動してから、もう一度差し直す |
 | `[ERROR] cannot open COMn` | ほかのソフトがポートを開いている | ほかのソフトを閉じる |
 | `protected, differs from the file (not written)` と `nothing written` | 別の個体のファイルを書こうとした | その個体から読み出したファイルを使う |
