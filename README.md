@@ -65,10 +65,14 @@ PS> gcc -O2 -Wall -o jlmon.exe jlmon.c mon.c serial.c fileio.c ..\..\pi\patch.c 
 
 ## 確認の状況
 
-作者は Raspberry Pi 3 Model B と Raspberry Pi 3 Model A+ で、ソースから make した vbisp を試しました。次の点は未確認です。
+作者は Raspberry Pi 3 Model B と Raspberry Pi 3 Model A+ で、ソースから make した vbisp を試しました。
+Raspberry Pi の 2 番ピン (+5V) からの給電と、USB-A メスの変換基板を通す配線も試しました。
 
-- Raspberry Pi の 2 番ピン (+5V) からの給電 (作者は乾電池で試した)
-- USB-A メスの変換基板を通す配線
+- **Raspberry Pi と本製品の間の線は短くしてください。** 変換基板を通すと線が長くなり、Raspberry Pi と本製品が通信できなくなったことがあります
+
+次の点は未確認です。
+
+- 変換基板を使わずに、本製品のピンへ直接つなぐ配線
 - ビルド済みの vbisp-arm64 と vbisp-armhf での check と write (vbisp-armhf は 32 ビットの OS での動作も)
 
 ## 参考にした資料
