@@ -93,8 +93,7 @@
   <text x="800" y="54">本製品</text>
   <text x="800" y="72" class="small">(ボイスコントロール</text>
   <text x="800" y="88" class="small">ライト、改造済み)</text>
-  <text x="810" y="127" class="small">3 番 (+5V)</text>
-  <text x="810" y="145" class="small">(F1、R1 を通る)</text>
+  <text x="810" y="135" class="small">3 番 (+5V)</text>
   <text x="810" y="220" class="small">12 番 (DP+)</text>
   <text x="810" y="270" class="small">11 番 (DP-)</text>
   <text x="810" y="385" class="small">15 番 (GND)</text>
