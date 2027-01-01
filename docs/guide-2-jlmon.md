@@ -26,10 +26,10 @@ PS C:\vb6816d> .\jlmon.exe status
 
 ### 0.2 先に知っておくこと
 
-- **電源を 2 か所から同時に供給しないでください。** 第 2 部では PC の USB だけから供給します (本製品は Raspberry Pi の線から外す)
-- **第 1 部で作った backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [第 1 部の 1.9 節](guide-1-firstwrite.md#19-購入時の状態に戻す-restore) にあります
+- **電源を 2 か所から同時に供給しないでください。** 第 2 部では PC の USB だけから供給します (本製品は Raspberry Pi の線から外す。2.7 節の手順 2 だけは、PC から外して Raspberry Pi から供給する)
+- **第 1 部で作った backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [2.7 節](#27-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) にあります
 - 常駐のモニタ (PC から読み書きするための小さなプログラム) は、PC の USB につないだときに約 3 秒、PC からの接続を待ちます。そのあいだは音声を受け付けません
-- jlmon は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、2.7 節を読んでください
+- jlmon は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、2.8 節を読んでください
 - 個体識別番号: Flash の 0x7EF00 からの 10 バイト。個体ごとに違うので、控えのファイルの名前に使います (表示の中では BTIF と書かれます)
 
 ---
@@ -159,7 +159,7 @@ PS C:\vb6816d> .\jlmon.exe flash --dry-run dump\unit1_a.bin
 [INFO] 0 sectors to write, 114 same, 14 protected and same, 0 protected and different
 ```
 
-`0 protected and different` が目印です。0 でなければ、書かずに 2.7 節を見てください。
+`0 protected and different` が目印です。0 でなければ、書かずに 2.8 節を見てください。
 
 **操作**: 10 秒以上待ちます。
 
@@ -183,7 +183,119 @@ PS C:\vb6816d> .\jlmon.exe flash dump\unit1_a.bin
 - 書く前の中身は dump\jlmon_<時刻>.bin に自動で残ります。戻すときは、このファイルを同じように flash します
 - 書いたファイルで本製品が正しく動かなくなっても、モニタは電源を入れるたびに約 3 秒現れるので、先に jlmon を起動しておけば書き戻せます
 
-### 2.7 困ったとき
+### 2.7 購入時の状態に戻す (jlmon の flash と vbisp の restore)
+
+第 1 部の 1.4 節で作った backup.bin を使い、次の 2 段階で購入時の中身に戻します。第 2 部の flash や patch で書いた部分も戻ります。
+
+| 手順 | 道具 | 戻す所 |
+|---|---|---|
+| 1 | PC の jlmon (flash --force) | 守るセクタ (モニタが起動に使うセクタ) の外のすべて |
+| 2 | Raspberry Pi の vbisp (restore) | 第 1 部で書いた 17 セクタ。このうち守るセクタの 4 つ (0x04000、0x46000、0x60000、0x61000) は、手順 1 では戻らない |
+
+- jlmon は守るセクタを書けないので、17 セクタのほかの守るセクタは、いつも購入時の中身のままです。そのため、2 つの手順で全部が戻ります
+- 順序を逆にはできません。手順 2 のあとは常駐のモニタが無くなり、jlmon で読み書きできなくなるためです
+- backup.bin は、その個体の check で作ったものを使います。別の個体の backup.bin では、手順 2 は何もせずに止まります
+- **手順 1 で別の個体の backup.bin を書かないでください。** jlmon は守るセクタの外の中身を確かめずに書きます
+
+#### 手順 1: 守るセクタの外を戻す (jlmon)
+
+まず書かずに試します。
+
+**入力** (起動したら本製品を差し直す):
+
+```powershell
+PS C:\vb6816d> .\jlmon.exe flash --force --dry-run unit1\backup.bin
+```
+
+**表示** (fw2.jlp を書いたままの個体の例。数は個体と使い方で違う):
+
+```text
+[WARN] 0x04000 main: protected, differs from the file (not written)
+[WARN] 0x46000 hook: protected, differs from the file (not written)
+[WARN] 0x60000 monitor: protected, differs from the file (not written)
+[WARN] 0x61000 monitor: protected, differs from the file (not written)
+[INFO] 13 sectors to write, 101 same, 10 protected and same, 4 protected and different
+[INFO] dry run: would write 0x10000 (crc C9CC -> A3FD)
+(書くセクタの数だけ続く)
+```
+
+- `[WARN] ... protected, differs from the file (not written)` は、守るセクタなので書かない、という意味です。手順 2 で戻します
+- 設定の保存領域 (0x4F000、0x50000) は、音声で操作すると変わるので、書くセクタに入ることがあります
+
+**操作**: 10 秒以上待ちます。
+
+**入力** (起動したら本製品を差し直す):
+
+```powershell
+PS C:\vb6816d> .\jlmon.exe flash --force unit1\backup.bin
+```
+
+**表示** (途中の行は省略):
+
+```text
+[INFO] backup of 512KB saved to dump\jlmon_20270101_150102.bin
+[INFO] 0x10000 written and verified, crc A3FD (1/13)
+(書くセクタの数だけ続く)
+[INFO] flash done: 13 sectors in 9000 ms
+```
+
+`flash done` が出れば成功です。このあと本製品は、モニタと購入時のアプリで起動します (追加の音声には反応しない)。
+
+- 表示の例の数と時間は、説明のための値です (この手順は実機で未確認)
+- jlmon で接続できないとき (モニタが動かないとき) は、手順 1 を飛ばして手順 2 だけを行います。第 2 部で書いた部分は戻りませんが、第 1 部で書いた 17 セクタは戻ります
+
+#### 手順 2: 残りを戻す (vbisp)
+
+**操作**: 本製品を PC から外し、[第 1 部の 1.1 節](guide-1-firstwrite.md#11-配線) のとおり Raspberry Pi につなぎ、スイッチを切っておきます。Raspberry Pi の unit1/backup.bin が無くなっていたら、PC の C:\vb6816d\unit1\backup.bin を Raspberry Pi の ~/vb6816d/unit1/ に戻します。
+
+**入力** (Raspberry Pi の端末。まず書かずに試す):
+
+```sh
+$ cd ~/vb6816d
+$ sudo ./vbisp --backup-dir unit1 --dry-run restore fw2.jlp unit1/backup.bin | tee unit1/restore_dry.log
+```
+
+**表示** (手順 1 のあとの例。途中の行は省略):
+
+```text
+0x04000: dry run, would write (crc B2DD -> 370B)
+0x10000: same as the backup
+(全部で 17 行)
+dry run: 4 sectors would be restored
+```
+
+**入力** (戻す。途中でスイッチを切ったり、Ctrl+C で止めたりしないでください):
+
+```sh
+$ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/restore.log
+```
+
+**表示** (成功。途中の行は省略):
+
+```text
+0x04000: ................. written and verified (crc 370B)
+(全部で 17 行)
+4 sectors restored
+verify: ................................ 512KB in 37800 ms
+verify: 128 sectors match
+reset sent; the app starts
+```
+
+どちらのコマンドでも、[第 1 部の 1.4 節](guide-1-firstwrite.md#14-読むだけで確かめる-check約-75-秒) と同じ 1.-5. の順でスイッチを操作します。`sectors restored` と `verify: 128 sectors match` が出れば成功です。
+`sectors restored` のあと、書いた結果を確かめるために 512KB をもう一度読みます (`verify:` の行)。全部が購入時に空だったセクタ (0x60000、0x61000) は、消去だけなので `.` が 1 つです。
+
+- 時間は、読み出し 2 回と verify の 1 回が大半で、第 1 部の write と同じくらいか、それより短い見込みです (未計測)。やり直しが多いと長くなるので、中断せずに待ってください
+- 手順 1 を飛ばしたときは、17 セクタすべてを書くので `17 sectors restored` になります
+
+戻したあとの本製品は、購入時と同じく追加の音声に反応せず、PC の USB につないでも COM ポートやキーボードになりません。
+
+| 表示 | 意味 |
+|---|---|
+| `unit1/backup.bin is not an original image, nothing done` | backup.bin が購入時のファームウェアではない。何もしていない |
+| `the VM or BTIF differs from unit1/backup.bin (another unit?), nothing done` | 別の個体の backup.bin。何もしていない |
+| `0x.....: same as the backup` | そのセクタはもう購入時の中身 (書かない) |
+
+### 2.8 困ったとき
 
 | 表示、症状 | 原因 | 対処 |
 |---|---|---|

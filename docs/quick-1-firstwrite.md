@@ -19,7 +19,7 @@
 
 注意:
 
-- 作業中に作られる backup.bin (購入時のファームウェアの控え) は、購入時の状態に戻すために必要です ([2.5 節](#25-購入時の状態に戻す-restore))。書き込みのあとでは作り直せないので、PC にもコピーして残してください
+- 作業中に作られる backup.bin (購入時のファームウェアの控え) は、購入時の状態に戻すために必要です ([第 2 部の 3.3 節](quick-2-jlmon.md#33-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore))。書き込みのあとでは作り直せないので、PC にもコピーして残してください
 - 書き込みのあと、本製品は電源を入れるたびに約 3 秒、常駐のモニタが PC からの接続を待ってから起動するようになります
 
 ## 1. 本製品の改造
@@ -100,30 +100,13 @@ $ sudo ./vbisp --backup-dir unit1 write fw2.jlp | tee unit1/write.log
 | write | 約 140 秒 | `17 sectors written` と `verify: 128 sectors match` |
 
 - 読み書きの間は `.` が増えていきます。`..., retry` の行は、通信の誤りをやり直しただけです。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがあります。`.` が増えていれば止まっていないので、中断せずに待ってください
-- `nothing written` が出たら、何も書いていません。[詳しい版の 1.10 節](guide-1-firstwrite.md#110-困ったとき) を見てください
-- write の途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。`STOPPED at` が出たら、`sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻します ([2.5 節](#25-購入時の状態に戻す-restore))
+- `nothing written` が出たら、何も書いていません。[詳しい版の 1.9 節](guide-1-firstwrite.md#19-困ったとき) を見てください
+- write の途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。`STOPPED at` が出たら、`sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻します (表示は [第 2 部の 3.3 節](quick-2-jlmon.md#33-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) の手順 2 と同じ)
 - check のあと、Raspberry Pi の ~/vb6816d/unit1/backup.bin を PC にもコピーしてください (第 2 部で使う)
 
 write のあと本製品は起動して全点灯します。「スマートライト」のあと「フェードアウト」「フェードイン」を認識すれば成功です。スイッチを切り、Raspberry Pi の線から外します。
 
-### 2.5 購入時の状態に戻す (restore)
-
-backup.bin を使い、fw2.jlp で書き替えた 17 セクタを購入時の中身に戻します。2.1 節のとおり Raspberry Pi につなぎ、2.3 節のとおりスイッチを操作します。
-
-```sh
-$ sudo ./vbisp --backup-dir unit1 --dry-run restore fw2.jlp unit1/backup.bin | tee unit1/restore_dry.log
-$ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/restore.log
-```
-
-| コマンド | 時間 | 成功の目印 |
-|---|---|---|
-| --dry-run restore | 約 80 秒 (やり直しが多いと 4-5 分) | `dry run: 17 sectors would be restored` |
-| restore | 約 130 秒 (やり直しが多いと 7 分ほど) | `17 sectors restored` と `verify: 128 sectors match` |
-
-- 戻したあとは、追加の音声、COM ポート、キーボードの機能が無くなります (jlmon も使えなくなる)
-- 第 2 部の jlmon の flash や patch で、この 17 セクタの外を書いた個体は、その部分が戻りません
-- 別の個体の backup.bin では、何もせずに止まります。Raspberry Pi の backup.bin が無くなっていたら、PC にコピーしたものを ~/vb6816d/unit1/ に戻してください
-- 表示の例は [詳しい版の 1.9 節](guide-1-firstwrite.md#19-購入時の状態に戻す-restore) にあります
+購入時の状態に戻すときは、[第 2 部の 3.3 節](quick-2-jlmon.md#33-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) の方法で行います。
 
 ---
 

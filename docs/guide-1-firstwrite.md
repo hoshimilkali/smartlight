@@ -65,10 +65,10 @@ chip ID 0x5F (BR25) after 725 tries, another ID (0x1E) 0xA6
 ### 0.3 先に知っておくこと
 
 - **電源を 2 か所から同時に供給しないでください。** 第 1 部では Raspberry Pi の 2 番ピン (+5V) だけ、第 2 部では PC の USB だけから供給します
-- **第 1 部で作る backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 書き込みのあとでは作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [1.9 節](#19-購入時の状態に戻す-restore) にあります
+- **第 1 部で作る backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 書き込みのあとでは作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [第 2 部の 2.7 節](guide-2-jlmon.md#27-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) にあります
 - **書き込みのあと、本製品は起動に時間がかかるようになります。** 電源を入れると、常駐のモニタ (PC から読み書きするための小さなプログラム) が先に動き、
   PC の USB につないだときは約 3 秒、PC からの接続を待ちます。そのあいだは音声を受け付けません
-- vbisp と jlmon は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、1.10 節 (vbisp) か [第 2 部](guide-2-jlmon.md) の 2.7 節 (jlmon) を読んでください
+- vbisp と jlmon は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、1.9 節 (vbisp) か [第 2 部](guide-2-jlmon.md) の 2.8 節 (jlmon) を読んでください
 - 個体識別番号: Flash の 0x7EF00 からの 10 バイト。個体ごとに違うので、控えのファイルの名前に使います (表示の中では BTIF と書かれます)
 
 ---
@@ -221,7 +221,7 @@ READ 0x2A300: E_RESP_CRC, retry
 read 1: ...................... 512KB in 38102 ms
 ```
 
-**このあとの 1.6 節、1.7 節 (と、1.9 節の restore) でも、コマンドを実行したら、ここと同じ 1.-5. の順でスイッチを操作してください。**
+**このあとの 1.6 節、1.7 節 (と、第 2 部の 2.7 節の restore) でも、コマンドを実行したら、ここと同じ 1.-5. の順でスイッチを操作してください。**
 
 ### 1.5 backup.bin を PC へコピーする
 
@@ -272,62 +272,9 @@ reset sent; the app starts
 `reset sent; the app starts` のあと、本製品が起動し、購入時と同じく全点灯します。
 「スマートライト」のあと「フェードアウト」で消灯、「フェードイン」で点灯すれば成功です。
 
-**操作**: スイッチを切り、本製品を USB-A メスから抜きます。Raspberry Pi での作業はここまでで終わりです。購入時の状態に戻すときは、[1.9 節](#19-購入時の状態に戻す-restore) の手順で Raspberry Pi を使います。
+**操作**: スイッチを切り、本製品を USB-A メスから抜きます。Raspberry Pi での作業はここまでで終わりです。購入時の状態に戻すときは、[第 2 部の 2.7 節](guide-2-jlmon.md#27-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) の方法で行います。
 
-### 1.9 購入時の状態に戻す (restore)
-
-1.4 節で作った backup.bin を使い、fw2.jlp で書き替えた 17 セクタを購入時の中身に戻します。
-fw2.jlp で書いたままの個体なら、これで購入時の状態に戻ります (設定の保存領域と個体識別番号は、もともとその個体の値です)。
-
-- **jlmon (第 2 部) の flash や patch で、この 17 セクタの外を書いた個体は、その部分が戻りません。** restore のあとは常駐のモニタも無くなるので、jlmon では読み書きできなくなります
-- backup.bin は、その個体の check で作ったものを使います。別の個体の backup.bin では何もせずに止まります
-- Raspberry Pi の unit1/backup.bin が無くなっていたら、1.5 節で PC にコピーしたものを、Raspberry Pi の ~/vb6816d/unit1/ に戻します
-
-**操作**: 本製品を 1.1 節のとおり Raspberry Pi につなぎ、スイッチを切っておきます。
-
-**入力** (まず書かずに試す。約 80 秒。やり直しが多いと 4-5 分):
-
-```sh
-$ cd ~/vb6816d
-$ sudo ./vbisp --backup-dir unit1 --dry-run restore fw2.jlp unit1/backup.bin | tee unit1/restore_dry.log
-```
-
-**表示** (成功。途中の行は省略):
-
-```text
-0x04000: dry run, would write (crc B2DD -> 370B)
-(全部で 17 行)
-dry run: 17 sectors would be restored
-```
-
-**入力** (戻す。約 130 秒。やり直しが多いと 7 分ほど。途中でスイッチを切ったり、Ctrl+C で止めたりしないでください):
-
-```sh
-$ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/restore.log
-```
-
-**表示** (成功。途中の行は省略):
-
-```text
-0x04000: ................. written and verified (crc 370B)
-(全部で 17 行)
-17 sectors restored
-verify: ................................ 512KB in 37800 ms
-verify: 128 sectors match
-reset sent; the app starts
-```
-
-どちらのコマンドでも、1.4 節と同じ 1.-5. の順でスイッチを操作します。`17 sectors restored` と `verify: 128 sectors match` が出れば成功です。
-`17 sectors restored` のあと、書いた結果を確かめるために 512KB をもう一度読みます (`verify:` の行)。全部が購入時に空だったセクタ (0x60000-0x6A000) は、消去だけなので `.` が 1 つです。
-戻したあとの本製品は、購入時と同じく追加の音声に反応せず、PC の USB につないでも COM ポートやキーボードになりません。
-
-| 表示 | 意味 |
-|---|---|
-| `unit1/backup.bin is not an original image, nothing done` | backup.bin が購入時のファームウェアではない。何もしていない |
-| `the VM or BTIF differs from unit1/backup.bin (another unit?), nothing done` | 別の個体の backup.bin。何もしていない |
-| `0x.....: same as the backup` | そのセクタはもう購入時の中身 (書かない) |
-
-### 1.10 困ったとき
+### 1.9 困ったとき
 
 | 表示、症状 | 原因 | 対処 |
 |---|---|---|
@@ -343,7 +290,7 @@ reset sent; the app starts
 | `could not get two matching reads` | 読み出しの誤りが続いた | 線を短くし、もう一度実行する |
 | `protect bits set in SR1, stop` | Flash の保護が立っている | 何もしない。相談する |
 | `WARNING: unit1/backup.bin exists but is of another unit` | 別の個体と同じディレクトリを使った | 個体ごとに `--backup-dir` を分け、check からやり直す |
-| `STOPPED at 0x...` または `verify: N sectors differ` | 書き込みの途中で誤りが続いた | `sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻してから ([1.9 節](#19-購入時の状態に戻す-restore))、1.7 節をもう一度 |
+| `STOPPED at 0x...` または `verify: N sectors differ` | 書き込みの途中で誤りが続いた | `sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻してから (表示は [第 2 部の 2.7 節](guide-2-jlmon.md#27-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) の手順 2 と同じ)、1.7 節をもう一度 |
 | Ctrl+C で止めたあと、本製品が起動しない | Raspberry Pi のピンが出力のまま | `pinctrl set 17 ip`、`pinctrl set 27 ip`、`pinctrl set 22 ip` のあと、電源を入れ直す |
 
 ---

@@ -3,7 +3,7 @@
 [第 1 部](quick-1-firstwrite.md) で初回の書き込みを終えた本製品 (ダイソーの「ボイスコントロールライト」) を、PC の USB から読み書きする手順の要点です。
 
 - 説明と表示の例、困ったときの表は [詳しい版の第 2 部](guide-2-jlmon.md) にあります
-- 電源は PC の USB だけから供給します。本製品は Raspberry Pi の線から外しておきます
+- 電源は PC の USB だけから供給します。本製品は Raspberry Pi の線から外しておきます (3.3 節の手順 2 だけは、PC から外して Raspberry Pi につなぐ)
 
 ## 3. PC の USB で読み書き (jlmon)
 
@@ -40,3 +40,40 @@ PS C:\vb6816d> .\jlmon.exe flash dump\unit1_a.bin
 - flash は違うセクタだけを書き、書く前の中身を dump\jlmon_<時刻>.bin に残します。戻すときは、そのファイルを flash します
 - register しておくと、新しい差分のファイルを `.\jlmon.exe patch [--dry-run] fw3.jlp` で書けます
 - 書いたファイルで動かなくなっても、モニタは毎回約 3 秒現れるので、先に jlmon を起動しておけば書き戻せます
+
+### 3.3 購入時の状態に戻す (jlmon の flash と vbisp の restore)
+
+第 1 部の backup.bin を使い、jlmon と vbisp の 2 段階で、第 2 部で書いた部分も含めて購入時の中身に戻します。順序を逆にはできません (手順 2 のあとはモニタが無くなり、jlmon が使えないため)。
+
+**手順 1 (PC の jlmon)**: 守るセクタ (モニタが起動に使うセクタ) の外を、すべて backup.bin の中身に戻します。
+
+```powershell
+PS C:\vb6816d> .\jlmon.exe flash --force --dry-run unit1\backup.bin
+PS C:\vb6816d> .\jlmon.exe flash --force unit1\backup.bin
+```
+
+| コマンド | 本製品 | 成功の目印 |
+|---|---|---|
+| flash --force --dry-run | 起動後に差す | `4 protected and different` (守るセクタの 4 つは書かない。数は違うことがある) |
+| flash --force | 起動後に差す | `flash done` |
+
+- `--force` は、守るセクタが backup.bin と違っても、そこを飛ばして進める指定です。守るセクタは書きません
+- jlmon で接続できないとき (モニタが動かないとき) は、手順 1 を飛ばして手順 2 だけを行います。第 2 部で書いた部分は戻りませんが、第 1 部で書いた 17 セクタは戻ります
+
+**手順 2 (Raspberry Pi の vbisp)**: 残りの守るセクタを戻し、モニタを消します。本製品を PC から外し、[第 1 部の 2.1 節](quick-1-firstwrite.md#21-配線) のとおり Raspberry Pi につなぎ、[2.3 節](quick-1-firstwrite.md#23-本製品の電源を入れるタイミング-vbisp-の全コマンドで共通) のとおりスイッチを操作します。
+
+```sh
+$ cd ~/vb6816d
+$ sudo ./vbisp --backup-dir unit1 --dry-run restore fw2.jlp unit1/backup.bin | tee unit1/restore_dry.log
+$ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/restore.log
+```
+
+| コマンド | 成功の目印 |
+|---|---|
+| --dry-run restore | `dry run: N sectors would be restored` (手順 1 のあとなら N は 4 の見込み) |
+| restore | `N sectors restored` と `verify: 128 sectors match` |
+
+- 時間は第 1 部の write と同じくらいか、それより短い見込みです (未計測)。やり直しが多いと長くなるので、中断せずに待ってください
+- 戻したあとは、追加の音声、COM ポート、キーボードの機能が無くなります (jlmon も使えなくなる)
+- 別の個体の backup.bin では、何もせずに止まります。Raspberry Pi の backup.bin が無くなっていたら、PC にコピーしたものを ~/vb6816d/unit1/ に戻してください
+- 表示の例は [詳しい版の 2.7 節](guide-2-jlmon.md#27-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) にあります
