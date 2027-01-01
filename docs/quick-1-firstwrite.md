@@ -52,7 +52,7 @@
 
 ### 2.2 ビルド
 
-GitHub のこのリポジトリから、次のファイルを Raspberry Pi に置く (転送の方法は問わない)。pi と User は同じ並びにする。
+GitHub のこのリポジトリから、次のファイルを Raspberry Pi に置く。pi と User は同じ並びにする。
 
 | ファイル | Raspberry Pi の置き場所 |
 |---|---|
@@ -101,7 +101,7 @@ $ sudo ./vbisp --backup-dir unit1 write fw2.jlp | tee unit1/write.log
 - 読み書きの間は `.` が増えていく。`..., retry` の行は通信の誤りをやり直しただけ。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがある。`.` が増えていれば止まっていないので、中断せずに待つ
 - `nothing written` が出たら何も書いていない。[詳しい版の 1.10 節](guide-1-firstwrite.md#110-困ったとき) を見る
 - write の途中でスイッチを切ったり、Ctrl+C で止めたりしない。`STOPPED at` が出たら `sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻す ([2.5 節](#25-購入時の状態に戻す-restore))
-- check のあと、Raspberry Pi の ~/vb6816d/unit1/backup.bin を PC の C:\vb6816d\unit1\backup.bin にコピーする (転送の方法は問わない。第 2 部で使う)
+- check のあと、Raspberry Pi の ~/vb6816d/unit1/backup.bin を PC の C:\vb6816d\unit1\backup.bin にコピーする (第 2 部で使う)
 
 write のあと本製品は起動して全点灯します。「スマートライト」のあと「フェードアウト」「フェードイン」を認識すれば成功です。スイッチを切り、Raspberry Pi の線から外します。
 

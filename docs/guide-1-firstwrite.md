@@ -113,7 +113,7 @@ PS C:\vb6816d> .\jlmon.exe status
 
 ### 1.2 Raspberry Pi にファイルを置く
 
-GitHub のこのリポジトリから、次のファイルを Raspberry Pi の ~/vb6816d (ホームディレクトリの下の vb6816d) に置きます。転送の方法は問いません。
+GitHub のこのリポジトリから、次のファイルを Raspberry Pi の ~/vb6816d (ホームディレクトリの下の vb6816d) に置きます。
 
 | ファイル | Raspberry Pi の置き場所 |
 |---|---|
@@ -230,7 +230,7 @@ read 1: ...................... 512KB in 38102 ms
 
 ### 1.5 backup.bin を PC へコピーする
 
-Raspberry Pi の ~/vb6816d/unit1/backup.bin を、PC の C:\vb6816d\unit1\backup.bin にコピーします (unit1 のフォルダは PC に作る)。転送の方法は問いません。
+Raspberry Pi の ~/vb6816d/unit1/backup.bin を、PC の C:\vb6816d\unit1\backup.bin にコピーします (unit1 のフォルダは PC に作る)。
 第 2 部の jlmon は、このファイルを C:\vb6816d\unit1\backup.bin として使います。
 
 ### 1.6 書かずに試す (--dry-run、約 80 秒)
