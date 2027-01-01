@@ -7,7 +7,7 @@
 | 1 (この文書) | Raspberry Pi で初回の書き込みをする (購入時のファームウェアの控えも作る) | vbisp (Raspberry Pi) | 改造と配線のあと約 10 分 |
 | 2 ([第 2 部](guide-2-jlmon.md)) | PC の USB から、ファームウェアの読み出しと書き込みを行う (控えの登録も行う) | jlmon (Windows 11) | 約 10 分 |
 
-Raspberry Pi (端末、sudo、PC とのファイルのやり取り) と Windows 11 (PowerShell) の操作に慣れている人を想定しています。
+Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に慣れている人を想定しています。第 2 部では Windows 11 (PowerShell) も使います。
 
 追加の音声と機能は次のとおりです。
 
@@ -29,23 +29,15 @@ Raspberry Pi (端末、sudo、PC とのファイルのやり取り) と Windows 
 | スイッチ | 本製品の電源 (+5V) の ON/OFF に使う |
 | USB-A メスの変換基板 | 本製品の USB 端子を差し、VBUS、D-、D+、GND をピンで取り出せるもの。無ければ線を直接つないでもよい |
 | ジャンパ線 | できるだけ短いもの (30cm の線では読み出しに失敗した) |
-| Windows 11 の PC | [第 2 部](guide-2-jlmon.md) で使う |
 
 | ファイル | 使用箇所 | 内容 |
 |---|---|---|
 | pi/、User/jlisp.c、User/jlisp.h | Raspberry Pi | 初回の書き込みの道具 vbisp のソース。Raspberry Pi の上で make して作る (1.2 節) |
 | vbisp-arm64、vbisp-armhf | Raspberry Pi | vbisp のビルド済みのもの (64 ビットの OS 用と 32 ビットの OS 用)。make できないときに使う (1.2 節) |
-| fw2.jlp | Raspberry Pi と PC | 差分のファイル (購入時と更新後のファームウェアの差分。購入時のファームウェアの中身は入っていない) |
-| jlmon.exe | PC | USB で読み書きする道具 (ビルド済み) |
+| fw2.jlp | Raspberry Pi | 差分のファイル (購入時と更新後のファームウェアの差分。購入時のファームウェアの中身は入っていない) |
 
-ファイルは GitHub のこのリポジトリからまとめて取れます。次のどちらかで、PC の C:\vb6816d の下に pi、User、fw2.jlp、jlmon.exe などが並ぶように置きます。
-
-- ブラウザで取るとき: リポジトリのページの「Code」ボタンから「Download ZIP」を選び、ZIP の中のフォルダの中身を C:\vb6816d に展開します
-- git で取るとき (PowerShell。`<リポジトリの URL>` は「Code」ボタンに表示される URL):
-
-```powershell
-PS C:\> git clone <リポジトリの URL> C:\vb6816d
-```
+ファイルは、GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、Raspberry Pi に置きます (置き場所は 1.2 節)。
+第 2 部で使う PC とファイルは、[第 2 部](guide-2-jlmon.md) の 2.2 節に書いてあります。
 
 ### 0.2 表記
 
@@ -57,16 +49,10 @@ PS C:\> git clone <リポジトリの URL> C:\vb6816d
 $ ./vbisp info fw2.jlp
 ```
 
-**入力** (Windows の PowerShell。`PS C:\vb6816d>` は打たない):
-
-```powershell
-PS C:\vb6816d> .\jlmon.exe status
-```
-
 **表示** (画面に出る文字。数値は毎回、また個体ごとに違う):
 
 ```text
-[INFO] connected to COM6, MON ok 45 ms after the port appeared
+chip ID 0x5F (BR25) after 725 tries, another ID (0x1E) 0xA6
 ```
 
 **操作** (本製品やスイッチを手で扱う作業) は、太字の「操作」で示します。
@@ -232,8 +218,7 @@ read 1: ...................... 512KB in 38102 ms
 
 ### 1.5 backup.bin を PC へコピーする
 
-Raspberry Pi の ~/vb6816d/unit1/backup.bin を、PC の C:\vb6816d\unit1\backup.bin にコピーします (unit1 のフォルダは PC に作る)。
-第 2 部の jlmon は、このファイルを C:\vb6816d\unit1\backup.bin として使います。
+Raspberry Pi の ~/vb6816d/unit1/backup.bin を、PC にもコピーしてください。第 2 部の jlmon で使います (PC の置き場所は [第 2 部](guide-2-jlmon.md) の 2.2 節)。
 
 ### 1.6 書かずに試す (--dry-run、約 80 秒)
 
@@ -289,7 +274,7 @@ fw2.jlp で書いたままの個体なら、これで購入時の状態に戻り
 
 - **jlmon (第 2 部) の flash や patch で、この 17 セクタの外を書いた個体は、その部分が戻りません。** restore のあとは常駐のモニタも無くなるので、jlmon では読み書きできなくなります
 - backup.bin は、その個体の check で作ったものを使います。別の個体の backup.bin では何もせずに止まります
-- Raspberry Pi の unit1/backup.bin が無くなっていたら、1.5 節で PC にコピーしたもの (C:\vb6816d\unit1\backup.bin) を、Raspberry Pi の ~/vb6816d/unit1/ に戻します
+- Raspberry Pi の unit1/backup.bin が無くなっていたら、1.5 節で PC にコピーしたものを、Raspberry Pi の ~/vb6816d/unit1/ に戻します
 
 **操作**: 本製品を 1.1 節のとおり Raspberry Pi につなぎ、スイッチを切っておきます。
 
