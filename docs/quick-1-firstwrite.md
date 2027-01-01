@@ -15,20 +15,20 @@
 - Raspberry Pi 4 以前 (Raspberry Pi 5 は不可) と Raspberry Pi OS
 - 1kΩ の抵抗を 2 本、スイッチ、USB-A メスの変換基板、短いジャンパ線 (30cm では読み出しに失敗した)
 - ファイル: pi/ と User/jlisp.c、User/jlisp.h (vbisp のソース)、fw2.jlp。make できないときはビルド済みの vbisp-arm64 (64 ビットの OS 用) か vbisp-armhf (32 ビットの OS 用)。
-  GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、Raspberry Pi に置く (置き場所は 2.2 節)
+  GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、Raspberry Pi に置きます (置き場所は 2.2 節)
 
 注意:
 
-- 作業中に生成する backup.bin (購入時のファームウェアの控え) は、購入時の状態に戻すために必要 ([2.5 節](#25-購入時の状態に戻す-restore))。書き込みのあとでは作り直せない。PC にもコピーして残しておくこと
-- 書き込みのあと、本製品は電源を入れるたびに約 3 秒、常駐のモニタが PC からの接続を待ってから起動するようになる
+- 作業中に作られる backup.bin (購入時のファームウェアの控え) は、購入時の状態に戻すために必要です ([2.5 節](#25-購入時の状態に戻す-restore))。書き込みのあとでは作り直せないので、PC にもコピーして残してください
+- 書き込みのあと、本製品は電源を入れるたびに約 3 秒、常駐のモニタが PC からの接続を待ってから起動するようになります
 
 ## 1. 本製品の改造
 
 購入時は、本製品の USB 端子は給電専用で、マイコンと USB のデータ端子 (DP+、DP-) の間が配線されていません。
 
-- ケースを開けて白い基板を取り出す。土星型のケースは、上部の半球形の樹脂がはめ込まれているだけ
-- VB6816D の 11 ピン (DP-、写真の白の線) を USB 端子の DP- に、12 ピン (DP+、写真の緑の線) を USB 端子の DP+ につなぐ。+5V と GND は配線済み
-- はんだの盛り上がりのぶん、ケースを削ってケースに収める
+- ケースを開けて白い基板を取り出します。土星型のケースは、上部の半球形の樹脂がはめ込まれているだけです
+- VB6816D の 11 ピン (DP-、写真の白の線) を USB 端子の DP- に、12 ピン (DP+、写真の緑の線) を USB 端子の DP+ につなぎます。+5V と GND は配線済みです
+- はんだの盛り上がりのぶん、ケースを削ってケースに収めます
 
 ![オモテ](pcb_omote.png)
 ![ウラ](pcb_ura.png)
@@ -51,7 +51,7 @@
 
 ### 2.2 ビルド
 
-GitHub のこのリポジトリから、次のファイルを Raspberry Pi に置く。pi と User は同じ並びにする。
+GitHub のこのリポジトリから、次のファイルを Raspberry Pi に置きます。pi と User は同じ並びにしてください。
 
 | ファイル | Raspberry Pi の置き場所 |
 |---|---|
@@ -60,7 +60,7 @@ GitHub のこのリポジトリから、次のファイルを Raspberry Pi に�
 | fw2.jlp | ~/vb6816d/ |
 | vbisp-arm64 か vbisp-armhf (make できないときだけ) | ~/vb6816d/ |
 
-Raspberry Pi の端末で:
+Raspberry Pi の端末で、次のように入力します。
 
 ```sh
 $ cd ~/vb6816d/pi && make && cp vbisp .. && cd ..
@@ -68,9 +68,9 @@ $ ./vbisp info fw2.jlp
 $ mkdir unit1
 ```
 
-- info の最初の行が `loader 2252 bytes, chipkey 7DF1, ... 17 sectors` なら正しい
-- make が無ければ `sudo apt install make gcc`。make できなければ、`uname -m` に合うビルド済みのもの (aarch64 は vbisp-arm64、armv7l は vbisp-armhf) を vbisp の名前にして `chmod +x vbisp`
-- unit1 は控えを置くディレクトリ。個体ごとに分ける (2 個目は unit2)
+- info の最初の行が `loader 2252 bytes, chipkey 7DF1, ... 17 sectors` なら正しく動いています
+- make が無ければ `sudo apt install make gcc` で入れます。make できなければ、`uname -m` に合うビルド済みのもの (aarch64 は vbisp-arm64、armv7l は vbisp-armhf) を vbisp の名前にして、`chmod +x vbisp` を実行します
+- unit1 は控えを置くディレクトリです。個体ごとに分けてください (2 個目は unit2)
 
 ### 2.3 本製品の電源を入れるタイミング (vbisp の全コマンドで共通)
 
@@ -97,10 +97,10 @@ $ sudo ./vbisp --backup-dir unit1 write fw2.jlp | tee unit1/write.log
 | --dry-run write | 約 80 秒 | `dry run: 17 sectors would be written` |
 | write | 約 140 秒 | `17 sectors written` と `verify: 128 sectors match` |
 
-- 読み書きの間は `.` が増えていく。`..., retry` の行は通信の誤りをやり直しただけ。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがある。`.` が増えていれば止まっていないので、中断せずに待つ
-- `nothing written` が出たら何も書いていない。[詳しい版の 1.10 節](guide-1-firstwrite.md#110-困ったとき) を見る
-- write の途中でスイッチを切ったり、Ctrl+C で止めたりしない。`STOPPED at` が出たら `sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻す ([2.5 節](#25-購入時の状態に戻す-restore))
-- check のあと、Raspberry Pi の ~/vb6816d/unit1/backup.bin を PC の C:\vb6816d\unit1\backup.bin にコピーする (第 2 部で使う)
+- 読み書きの間は `.` が増えていきます。`..., retry` の行は、通信の誤りをやり直しただけです。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがあります。`.` が増えていれば止まっていないので、中断せずに待ってください
+- `nothing written` が出たら、何も書いていません。[詳しい版の 1.10 節](guide-1-firstwrite.md#110-困ったとき) を見てください
+- write の途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。`STOPPED at` が出たら、`sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻します ([2.5 節](#25-購入時の状態に戻す-restore))
+- check のあと、Raspberry Pi の ~/vb6816d/unit1/backup.bin を PC にもコピーしてください (第 2 部で使う)
 
 write のあと本製品は起動して全点灯します。「スマートライト」のあと「フェードアウト」「フェードイン」を認識すれば成功です。スイッチを切り、Raspberry Pi の線から外します。
 
@@ -118,10 +118,10 @@ $ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/r
 | --dry-run restore | 約 80 秒 (やり直しが多いと 4-5 分) | `dry run: 17 sectors would be restored` |
 | restore | 約 130 秒 (やり直しが多いと 7 分ほど) | `17 sectors restored` と `verify: 128 sectors match` |
 
-- 戻したあとは、追加の音声、COM ポート、キーボードの機能が無くなる (jlmon も使えなくなる)
-- 第 2 部の jlmon の flash や patch で、この 17 セクタの外を書いた個体は、その部分が戻らない
-- 別の個体の backup.bin では何もせずに止まる。Raspberry Pi の backup.bin が無ければ、PC にコピーしたもの (C:\vb6816d\unit1\backup.bin) を ~/vb6816d/unit1/ に戻す
-- 表示の例は [詳しい版の 1.9 節](guide-1-firstwrite.md#19-購入時の状態に戻す-restore)
+- 戻したあとは、追加の音声、COM ポート、キーボードの機能が無くなります (jlmon も使えなくなる)
+- 第 2 部の jlmon の flash や patch で、この 17 セクタの外を書いた個体は、その部分が戻りません
+- 別の個体の backup.bin では、何もせずに止まります。Raspberry Pi の backup.bin が無くなっていたら、PC にコピーしたものを ~/vb6816d/unit1/ に戻してください
+- 表示の例は [詳しい版の 1.9 節](guide-1-firstwrite.md#19-購入時の状態に戻す-restore) にあります
 
 ---
 
