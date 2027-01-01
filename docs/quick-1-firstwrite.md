@@ -14,9 +14,8 @@
 - 本製品
 - Raspberry Pi 4 以前 (Raspberry Pi 5 は不可) と Raspberry Pi OS
 - 1kΩ の抵抗を 2 本、スイッチ、USB-A メスの変換基板、短いジャンパ線 (30cm では読み出しに失敗した)
-- Windows 11 の PC
-- ファイル: pi/ と User/jlisp.c、User/jlisp.h (vbisp のソース)、fw2.jlp、jlmon.exe。make できないときはビルド済みの vbisp-arm64 (64 ビットの OS 用) か vbisp-armhf (32 ビットの OS 用)。
-  GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、PC の C:\vb6816d に置く
+- ファイル: pi/ と User/jlisp.c、User/jlisp.h (vbisp のソース)、fw2.jlp。make できないときはビルド済みの vbisp-arm64 (64 ビットの OS 用) か vbisp-armhf (32 ビットの OS 用)。
+  GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、Raspberry Pi に置く (置き場所は 2.2 節)
 
 注意:
 
