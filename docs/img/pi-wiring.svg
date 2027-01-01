@@ -90,16 +90,15 @@
   <path d="M760 380 H800" class="w gnd"/>
   <text x="780" y="176" class="small" text-anchor="middle">差す</text>
   <rect x="800" y="100" width="150" height="310" rx="10" fill="#eef4ff" stroke="#444" stroke-width="1.5"/>
-  <text x="875" y="168" text-anchor="middle">本製品</text>
-  <text x="875" y="186" text-anchor="middle" class="small">(ボイスコントロール</text>
-  <text x="875" y="202" text-anchor="middle" class="small">ライト、改造済み)</text>
+  <text x="800" y="54">本製品</text>
+  <text x="800" y="72" class="small">(ボイスコントロール</text>
+  <text x="800" y="88" class="small">ライト、改造済み)</text>
   <text x="810" y="135" class="small">3 番 (+5V)</text>
   <text x="810" y="220" class="small">12 番 (DP+)</text>
   <text x="810" y="270" class="small">11 番 (DP-)</text>
   <text x="810" y="385" class="small">15 番 (GND)</text>
-  <text x="875" y="315" text-anchor="middle" class="small">番号はマイコン</text>
-  <text x="875" y="331" text-anchor="middle" class="small">(VB6816D) の</text>
-  <text x="875" y="347" text-anchor="middle" class="small">ピン番号</text>
+  <text x="875" y="428" text-anchor="middle" class="small">番号はマイコン (VB6816D)</text>
+  <text x="875" y="444" text-anchor="middle" class="small">のピン番号</text>
 
   <!-- 注意 -->
   <text x="20" y="465" class="small">・本製品の電源は Raspberry Pi の 2 番ピン (+5V) から、スイッチを通して入れる。3.3V のピン (1 番) はつながない。</text>
