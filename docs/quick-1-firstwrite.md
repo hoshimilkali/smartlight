@@ -70,7 +70,7 @@ $ ./vbpi info fw4.jlp
 $ mkdir unit1
 ```
 
-- info の最初の行が `loader 2252 bytes, chipkey 7DF1, ... 17 sectors` なら正しく動いています
+- info の最初の行が `loader 2244 bytes, chipkey 7DF1, ... 17 sectors` なら正しく動いています
 - make が無ければ `sudo apt install make gcc` で入れます。make できなければ、`uname -m` に合うビルド済みのもの (aarch64 は vbpi-arm64、armv7l は vbpi-armhf) を vbpi の名前にして、`chmod +x vbpi` を実行します
 - unit1 は控えを置くディレクトリです。個体ごとに分けてください (2 個目は unit2)
 

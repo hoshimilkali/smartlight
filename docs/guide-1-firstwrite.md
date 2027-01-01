@@ -151,7 +151,7 @@ vbpi-armhf のときは、mv の行の vbpi-arm64 を vbpi-armhf にします。
 **表示** (info の結果。最初の行が出れば成功):
 
 ```text
-loader 2252 bytes, chipkey 7DF1, encrypted 0x1220+0x4CF30, 2 masks, 17 sectors
+loader 2244 bytes, chipkey 7DF1, encrypted 0x1220+0x4CF30, 2 masks, 17 sectors
 (続けてセクタの行が表示される)
 ```
 
