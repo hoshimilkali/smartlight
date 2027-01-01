@@ -1,0 +1,104 @@
+# VB6816D の書き替え (簡略版) 第 1 部: Raspberry Pi で初回の書き込み
+
+ダイソーの「ボイスコントロールライト」(以下、本製品。マイコンは WANSON VB6816D) に、Raspberry Pi で改造したファームウェア (fw2.jlp) を書く手順の要点です。
+この改造で USB によるファームウェアの修正が可能になり、追加の音声に反応するようになります。
+
+- 説明と表示の例、困ったときの表は [詳しい版の第 1 部](guide-1-firstwrite.md) にあります
+- 書き込みのあと、PC の USB から読み書きする手順は [第 2 部](quick-2-jlmon.md) にあります
+- 追加の音声は「フェードイン」「フェードアウト」「点滅して」「明るくして」「暗くして」「リセットして」「キーボード有効」「キーボード無効」です (日本語のみに対応)。どれも「スマートライト」のあとに言う
+- 「リセットして」は本製品を再起動する。PC の USB につなぎ、先に jlmon を起動しておくと、差し直さずに jlmon で接続できる ([第 2 部](quick-2-jlmon.md))
+- 本製品が USB キーボードとして認識されるようになります。「キーボード有効」と発声すると、音声を認識したときに文字列が入力されます
+
+## 0. 用意するもの
+
+- 本製品
+- Raspberry Pi 4 以前 (Raspberry Pi 5 は不可) と Raspberry Pi OS
+- 1kΩ の抵抗を 2 本、スイッチ、USB-A メスの変換基板、短いジャンパ線 (30cm では読み出しに失敗した)
+- Windows 11 の PC
+- ファイル: pi/ と User/jlisp.c、User/jlisp.h (vbisp のソース)、fw2.jlp、jlmon.exe。make できないときはビルド済みの vbisp-arm64 (64 ビットの OS 用) か vbisp-armhf (32 ビットの OS 用)。
+  GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取り、PC の C:\vb6816d に置く
+
+注意:
+
+- 作業中に生成する backup.bin (購入時のファームウェアの控え) は、購入時の状態に戻すために必要。書き込みのあとでは作り直せない。PC にもコピーして残しておくこと
+- 書き込みのあと、本製品は電源を入れるたびに約 3 秒、常駐のモニタが PC からの接続を待ってから起動するようになる
+
+## 1. 本製品の改造
+
+購入時は、本製品の USB 端子は給電専用で、マイコンと USB のデータ端子 (DP+、DP-) の間が配線されていません。
+
+- ケースを開けて白い基板を取り出す。土星型のケースは、上部の半球形の樹脂がはめ込まれているだけ
+- VB6816D の 11 ピン (DP-、写真の白の線) を USB 端子の DP- に、12 ピン (DP+、写真の緑の線) を USB 端子の DP+ につなぐ。+5V と GND は配線済み
+- はんだの盛り上がりのぶん、ケースを削ってケースに収める
+
+![オモテ](pcb_omote.png)
+![ウラ](pcb_ura.png)
+
+## 2. Raspberry Pi で初回の書き込み (vbisp)
+
+### 2.1 配線
+
+![配線図](img/pi-wiring-quick.svg)
+
+| Raspberry Pi (40 ピン) | つなぐ先 |
+|---|---|
+| 2 番 (+5V) | スイッチを通して、USB-A メスの VBUS (1 番) |
+| 11 番 (GPIO17) | D+ (3 番)。1kΩ で GPIO22 へ |
+| 13 番 (GPIO27) | D- (2 番)。1kΩ で GPIO22 へ |
+| 14 番 (GND) | GND (4 番) |
+| 15 番 (GPIO22) | 2 本の 1kΩ のもう一方の端 |
+
+スイッチを切った状態で、本製品を USB-A メスに差します。
+
+### 2.2 ビルド
+
+```powershell
+PS C:\vb6816d> ssh pi@<host> mkdir -p vb6816d
+PS C:\vb6816d> scp -r pi User fw2.jlp pi@<host>:vb6816d/
+```
+
+```sh
+$ cd ~/vb6816d/pi && make && cp vbisp .. && cd ..
+$ ./vbisp info fw2.jlp
+$ mkdir unit1
+```
+
+- info の最初の行が `loader 2252 bytes, chipkey 7DF1, ... 17 sectors` なら正しい
+- make が無ければ `sudo apt install make gcc`。make できなければ、`uname -m` に合うビルド済みのもの (aarch64 は vbisp-arm64、armv7l は vbisp-armhf) を vbisp の名前にして `chmod +x vbisp`
+- unit1 は控えを置くディレクトリ。個体ごとに分ける (2 個目は unit2)
+
+### 2.3 本製品の電源を入れるタイミング (vbisp の全コマンドで共通)
+
+以下の操作で vbisp のコマンド (check、write など) を実行すると、次の表示が出ます。表示に合わせて電源スイッチを操作してください。
+
+| 表示 | 操作 |
+|---|---|
+| `Turn the target power OFF, then press Enter:` | スイッチが切れていることを確かめて Enter を押す |
+| `waiting 5 s` | 何もしない (5 秒待つ) |
+| `Turn the target power ON now` | **すぐ (1 秒ほどのうちに)** スイッチを入れる |
+| `chip ID 0x5F (BR25) after ... tries, another ID (0x1E) 0xA6` | 接続できた。終わるまで待つ |
+
+### 2.4 確かめて書く
+
+```sh
+$ sudo ./vbisp --backup-dir unit1 check fw2.jlp | tee unit1/check.log
+$ sudo ./vbisp --backup-dir unit1 --dry-run write fw2.jlp | tee unit1/dry.log
+$ sudo ./vbisp --backup-dir unit1 write fw2.jlp | tee unit1/write.log
+```
+
+| コマンド | 時間 | 成功の目印 |
+|---|---|---|
+| check | 約 75 秒 | `original firmware saved to unit1/backup.bin` |
+| --dry-run write | 約 80 秒 | `dry run: 17 sectors would be written` |
+| write | 約 140 秒 | `17 sectors written` と `verify: 128 sectors match` |
+
+- 読み書きの間は `.` が増えていく。`..., retry` の行は通信の誤りをやり直しただけ。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがある。`.` が増えていれば止まっていないので、中断せずに待つ
+- `nothing written` が出たら何も書いていない。[詳しい版の 1.9 節](guide-1-firstwrite.md) を見る
+- write の途中でスイッチを切ったり、Ctrl+C で止めたりしない。`STOPPED at` が出たら `sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻す
+- check のあと、backup.bin を PC にコピーする: `mkdir C:\vb6816d\unit1` のあと `scp pi@<host>:vb6816d/unit1/backup.bin C:\vb6816d\unit1\`
+
+write のあと本製品は起動して全点灯します。「スマートライト」のあと「フェードアウト」「フェードイン」を認識すれば成功です。スイッチを切り、Raspberry Pi の線から外します。
+
+---
+
+次は [第 2 部: PC の USB で読み書き (jlmon)](quick-2-jlmon.md) です。

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430">
+  <!-- VB6816D の初回の書き込み (vbisp) の配線図 2027/01/01 (簡略版: 下の注意の文を省いたもの)。電源は Raspberry Pi の 2 番ピン (+5V) から -->
+  <style>
+    text { font-family: "Noto Sans JP", "Yu Gothic", "Meiryo", "Hiragino Sans", sans-serif; font-size: 14px; fill: #222; }
+    .small { font-size: 12px; }
+    .title { font-size: 18px; font-weight: bold; }
+    .pinno { font-size: 11px; text-anchor: middle; dominant-baseline: central; }
+    .box { fill: #f7f7f7; stroke: #444; stroke-width: 1.5; }
+    .w { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .dp { stroke: #1a9850; }
+    .dm { stroke: #7b7b7b; }
+    .gnd { stroke: #111; }
+    .vbus { stroke: #d7191c; }
+    .pu { stroke: #e66101; }
+  </style>
+
+  <text x="20" y="32" class="title">初回の書き込みの配線 (Raspberry Pi 4 以前、vbisp)</text>
+
+  <!-- Raspberry Pi のヘッダ (1、2 番と 11-16 番) -->
+  <rect x="60" y="100" width="140" height="240" rx="6" class="box"/>
+  <text x="60" y="72">Raspberry Pi の 40 ピンヘッダ</text>
+  <text x="60" y="90" class="small">(1、2 番と 11-16 番だけを表示)</text>
+  <circle cx="105" cy="130" r="12" fill="#ccc"/><text x="105" y="130" class="pinno">1</text>
+  <circle cx="155" cy="130" r="12" fill="#d7191c"/><text x="155" y="130" class="pinno" style="fill:#fff">2</text>
+  <text x="130" y="168" class="small" text-anchor="middle">(3-10 番は省略)</text>
+  <circle cx="105" cy="200" r="12" fill="#1a9850"/><text x="105" y="200" class="pinno" style="fill:#fff">11</text>
+  <circle cx="155" cy="200" r="12" fill="#ccc"/><text x="155" y="200" class="pinno">12</text>
+  <circle cx="105" cy="250" r="12" fill="#7b7b7b"/><text x="105" y="250" class="pinno" style="fill:#fff">13</text>
+  <circle cx="155" cy="250" r="12" fill="#111"/><text x="155" y="250" class="pinno" style="fill:#fff">14</text>
+  <circle cx="105" cy="300" r="12" fill="#e66101"/><text x="105" y="300" class="pinno" style="fill:#fff">15</text>
+  <circle cx="155" cy="300" r="12" fill="#ccc"/><text x="155" y="300" class="pinno">16</text>
+  <text x="50" y="135" class="small" text-anchor="end">3.3V</text>
+  <text x="50" y="205" class="small" text-anchor="end">GPIO17</text>
+  <text x="50" y="255" class="small" text-anchor="end">GPIO27</text>
+  <text x="50" y="305" class="small" text-anchor="end">GPIO22</text>
+  <text x="130" y="330" class="small" text-anchor="middle">灰色は使わない</text>
+
+  <!-- +5V : 2 番 -> スイッチ -> VBUS -->
+  <path d="M167 130 H470" class="w vbus"/>
+  <circle cx="474" cy="130" r="4" fill="#fff" stroke="#444" stroke-width="1.5"/>
+  <path d="M477 128 L514 110" stroke="#444" stroke-width="2.5" fill="none"/>
+  <circle cx="519" cy="130" r="4" fill="#fff" stroke="#444" stroke-width="1.5"/>
+  <path d="M523 130 H640" class="w vbus"/>
+  <text x="250" y="122" class="small" style="fill:#d7191c">+5V (2 番ピン)</text>
+  <text x="496" y="155" class="small" text-anchor="middle">電源スイッチ</text>
+  <text x="496" y="172" class="small" text-anchor="middle">(人が入れ切りする)</text>
+
+  <!-- D+ : 11 番 -> USB の D+ -->
+  <path d="M105 212 V215 H640" class="w dp"/>
+  <text x="260" y="208" class="small" style="fill:#1a9850">D+ (ISP のクロック)</text>
+  <!-- D- : 13 番 -> USB の D- (R_D+ との交差は飛び越し) -->
+  <path d="M105 262 V265 H372 a8 8 0 0 1 16 0 H640" class="w dm"/>
+  <text x="260" y="258" class="small" style="fill:#555">D- (ISP のデータ)</text>
+  <!-- プルアップの電源 : 15 番 -->
+  <path d="M105 312 V315 H380" class="w pu"/>
+  <text x="255" y="335" class="small" style="fill:#e66101">プルアップの電源 (vbisp が HIGH にする)</text>
+
+  <!-- R_D- : 315 -> 265 -->
+  <path d="M320 315 V305" class="w pu"/>
+  <rect x="311" y="277" width="18" height="28" fill="#fff" stroke="#444" stroke-width="1.5"/>
+  <path d="M320 277 V265" class="w dm"/>
+  <text x="300" y="296" class="small" text-anchor="end">1kΩ</text>
+  <circle cx="320" cy="315" r="4.5" fill="#e66101"/>
+  <circle cx="320" cy="265" r="4.5" fill="#7b7b7b"/>
+  <!-- R_D+ : 315 -> 215 (D- の線を飛び越す) -->
+  <path d="M380 315 V308" class="w pu"/>
+  <rect x="371" y="280" width="18" height="28" fill="#fff" stroke="#444" stroke-width="1.5"/>
+  <path d="M380 280 V215" class="w dp"/>
+  <text x="398" y="300" class="small">1kΩ</text>
+  <circle cx="380" cy="315" r="4.5" fill="#e66101"/>
+  <circle cx="380" cy="215" r="4.5" fill="#1a9850"/>
+
+  <!-- GND : 14 番 -> USB の GND (D- とプルアップの線を飛び越す) -->
+  <path d="M167 250 H235 V257 a8 8 0 0 1 0 16 V307 a8 8 0 0 1 0 16 V380 H640" class="w gnd"/>
+  <text x="430" y="374" class="small">GND</text>
+
+  <!-- USB-A メスの変換基板 -->
+  <rect x="640" y="100" width="120" height="310" rx="6" class="box"/>
+  <text x="640" y="72">USB-A メスの変換基板</text>
+  <text x="640" y="90" class="small">(番号は USB の端子の番号)</text>
+  <text x="652" y="135">1  VBUS</text>
+  <text x="652" y="220">3  D+</text>
+  <text x="652" y="270">2  D-</text>
+  <text x="652" y="385">4  GND</text>
+
+  <!-- 本製品 -->
+  <rect x="800" y="150" width="140" height="230" rx="10" fill="#eef4ff" stroke="#444" stroke-width="1.5"/>
+  <text x="870" y="180" text-anchor="middle">本製品</text>
+  <text x="870" y="200" text-anchor="middle" class="small">(ボイスコントロール</text>
+  <text x="870" y="216" text-anchor="middle" class="small">ライト、改造済み)</text>
+  <text x="810" y="250" class="small">USB 端子の線と</text>
+  <text x="810" y="266" class="small">マイコン (VB6816D)</text>
+  <text x="810" y="282" class="small">のピン番号:</text>
+  <text x="810" y="302" class="small">+5V = 3 番ピン</text>
+  <text x="810" y="320" class="small">DP+ = 12 番ピン</text>
+  <text x="810" y="338" class="small">DP- = 11 番ピン</text>
+  <text x="810" y="356" class="small">GND = 15 番ピン</text>
+  <path d="M800 255 H768" stroke="#444" stroke-width="2" fill="none"/>
+  <path d="M776 249 L766 255 L776 261" stroke="#444" stroke-width="2" fill="none"/>
+  <text x="784" y="245" class="small" text-anchor="middle">差す</text>
+
+</svg>
