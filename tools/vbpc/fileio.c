@@ -1,4 +1,4 @@
-// fileio.c - jlmon のファイルの形式 (2026/12/26)
+// fileio.c - vbpc のファイルの形式 (2026/12/26)
 //
 // 読む:
 //   .bin   そのまま base の番地から置く
@@ -412,7 +412,7 @@ int file_save(const char *path, enum ffmt fmt, unsigned int adr, unsigned int le
         }
         fprintf(f, ":00000001FF\n");
     } else {
-        const char *h = "jlmon";
+        const char *h = "vbpc";
         unsigned int sum = 3 + (unsigned int)strlen(h);
         fprintf(f, "S0%02X0000", 3 + (unsigned int)strlen(h));
         for (k = 0; h[k]; k++) {

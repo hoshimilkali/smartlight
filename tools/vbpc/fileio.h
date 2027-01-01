@@ -1,4 +1,4 @@
-// fileio.h - jlmon が読み書きするファイルの形式 (.bin、Intel HEX、S-record、mkwrimg.pl の像) (2026/12/26)
+// fileio.h - vbpc が読み書きするファイルの形式 (.bin、Intel HEX、S-record、mkwrimg.pl の像) (2026/12/26)
 #ifndef FILEIO_H
 #define FILEIO_H
 

@@ -1,6 +1,6 @@
 // hal_none.c - GPIO の無い環境 (PC) のための空の HAL (2026/12/29)
 //
-// vbisp の apply と info (差分の処理だけで、ターゲットにつながない命令) を PC で試すときに使う。
+// vbpi の apply と info (差分の処理だけで、ターゲットにつながない命令) を PC で試すときに使う。
 // ターゲットにつなぐ命令は hal_open で失敗する。
 #include "hal.h"
 

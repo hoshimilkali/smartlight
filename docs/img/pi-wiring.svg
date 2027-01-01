@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560">
-  <!-- VB6816D の初回の書き込み (vbisp) の配線図 2027/01/01。電源は Raspberry Pi の 2 番ピン (+5V) から -->
+  <!-- VB6816D の初回の書き込み (vbpi) の配線図 2027/01/01。電源は Raspberry Pi の 2 番ピン (+5V) から -->
   <style>
     text { font-family: "Noto Sans JP", "Yu Gothic", "Meiryo", "Hiragino Sans", sans-serif; font-size: 14px; fill: #222; }
     .small { font-size: 12px; }
@@ -14,7 +14,7 @@
     .pu { stroke: #e66101; }
   </style>
 
-  <text x="20" y="32" class="title">初回の書き込みの配線 (Raspberry Pi 4 以前、vbisp)</text>
+  <text x="20" y="32" class="title">初回の書き込みの配線 (Raspberry Pi 4 以前、vbpi)</text>
 
   <!-- Raspberry Pi のヘッダ (1、2 番と 11-16 番) -->
   <rect x="60" y="100" width="140" height="240" rx="6" class="box"/>
@@ -53,7 +53,7 @@
   <text x="260" y="258" class="small" style="fill:#555">D- (ISP のデータ)</text>
   <!-- プルアップの電源 : 15 番 -->
   <path d="M105 312 V315 H380" class="w pu"/>
-  <text x="255" y="335" class="small" style="fill:#e66101">プルアップの電源 (vbisp が HIGH にする)</text>
+  <text x="255" y="335" class="small" style="fill:#e66101">プルアップの電源 (vbpi が HIGH にする)</text>
 
   <!-- R_D- : 315 -> 265 -->
   <path d="M320 315 V305" class="w pu"/>

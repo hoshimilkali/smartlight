@@ -4,15 +4,15 @@
 
 | 部 | 内容 | 使う道具 | かかる時間 |
 |---|---|---|---|
-| 1 (この文書) | Raspberry Pi で初回の書き込みをする (購入時のファームウェアの控えも作る) | vbisp (Raspberry Pi) | 改造と配線のあと約 10 分 |
-| 2 ([第 2 部](guide-2-jlmon.md)) | PC の USB から、ファームウェアの読み出しと書き込みを行う (控えの登録も行う) | jlmon (Windows 11) | 約 10 分 |
+| 1 (この文書) | Raspberry Pi で初回の書き込みをする (購入時のファームウェアの控えも作る) | vbpi (Raspberry Pi) | 改造と配線のあと約 10 分 |
+| 2 ([第 2 部](guide-2-vbpc.md)) | PC の USB から、ファームウェアの読み出しと書き込みを行う (控えの登録も行う) | vbpc (Windows 11) | 約 10 分 |
 
 Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に慣れている人を想定しています。第 2 部では Windows 11 (PowerShell) も使います。
 
 追加の音声と機能は次のとおりです。
 
 - 追加の音声: 「フェードイン」「フェードアウト」「点滅して」「明るくして」「暗くして」「リセットして」「キーボード有効」「キーボード無効」 (日本語のみに対応)。どれも「スマートライト」のあとに言います
-- 「リセットして」は本製品を再起動します。PC の USB につなぎ、先に jlmon を起動しておくと、差し直さずに jlmon で接続できます ([第 2 部](guide-2-jlmon.md))
+- 「リセットして」は本製品を再起動します。PC の USB につなぎ、先に vbpc を起動しておくと、差し直さずに vbpc で接続できます ([第 2 部](guide-2-vbpc.md))
 - 本製品が USB キーボードとして認識されるようになります。キーボードの機能は、電源を入れたときは無効で、次の音声で切り替えます (どちらも「スマートライト」のあとに言う)。「キーボード有効」と言うと、上記の音声を認識したときに文字列が入力されます
 
 | 音声 | 動作 | LED の知らせ |
@@ -37,12 +37,12 @@ Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に
 
 | ファイル | 使用箇所 | 内容 |
 |---|---|---|
-| pi/、User/jlisp.c、User/jlisp.h | Raspberry Pi | 初回の書き込みの道具 vbisp のソース。Raspberry Pi の上で make して作る (1.2 節) |
-| vbisp-arm64、vbisp-armhf | Raspberry Pi | vbisp のビルド済みのもの (64 ビットの OS 用と 32 ビットの OS 用)。make できないときに使う (1.2 節) |
+| pi/、User/jlisp.c、User/jlisp.h | Raspberry Pi | 初回の書き込みの道具 vbpi のソース。Raspberry Pi の上で make して作る (1.2 節) |
+| vbpi-arm64、vbpi-armhf | Raspberry Pi | vbpi のビルド済みのもの (64 ビットの OS 用と 32 ビットの OS 用)。make できないときに使う (1.2 節) |
 | fw2.jlp | Raspberry Pi | 差分のファイル (購入時と更新後のファームウェアの差分。購入時のファームウェアの中身は入っていない) |
 
 ファイルは、GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、Raspberry Pi に置きます (置き場所は 1.2 節)。
-第 2 部で使う PC とファイルは、[第 2 部](guide-2-jlmon.md) の 2.2 節に書いてあります。
+第 2 部で使う PC とファイルは、[第 2 部](guide-2-vbpc.md) の 2.2 節に書いてあります。
 
 ### 0.2 表記
 
@@ -51,7 +51,7 @@ Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に
 **入力** (Raspberry Pi の端末。`$` は打たない):
 
 ```sh
-$ ./vbisp info fw2.jlp
+$ ./vbpi info fw2.jlp
 ```
 
 **表示** (画面に出る文字。数値は毎回、また個体ごとに違う):
@@ -65,10 +65,10 @@ chip ID 0x5F (BR25) after 725 tries, another ID (0x1E) 0xA6
 ### 0.3 先に知っておくこと
 
 - **電源を 2 か所から同時に供給しないでください。** 第 1 部では Raspberry Pi の 2 番ピン (+5V) だけ、第 2 部では PC の USB だけから供給します
-- **第 1 部で作る backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 書き込みのあとでは作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [第 2 部の 2.7 節](guide-2-jlmon.md#27-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) にあります
+- **第 1 部で作る backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 書き込みのあとでは作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) にあります
 - **書き込みのあと、本製品は起動に時間がかかるようになります。** 電源を入れると、常駐のモニタ (PC から読み書きするための小さなプログラム) が先に動き、
   PC の USB につないだときは約 3 秒、PC からの接続を待ちます。そのあいだは音声を受け付けません
-- vbisp と jlmon は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、1.9 節 (vbisp) か [第 2 部](guide-2-jlmon.md) の 2.8 節 (jlmon) を読んでください
+- vbpi と vbpc は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、1.9 節 (vbpi) か [第 2 部](guide-2-vbpc.md) の 2.8 節 (vbpc) を読んでください
 - 個体識別番号: Flash の 0x7EF00 からの 10 バイト。個体ごとに違うので、控えのファイルの名前に使います (表示の中では BTIF と書かれます)
 
 ---
@@ -115,7 +115,7 @@ GitHub のこのリポジトリから、次のファイルを Raspberry Pi の ~
 | pi/ (フォルダの中のファイルすべて) | ~/vb6816d/pi/ |
 | User/jlisp.c、User/jlisp.h | ~/vb6816d/User/ |
 | fw2.jlp | ~/vb6816d/ |
-| vbisp-arm64 か vbisp-armhf (make できないときだけ。下を参照) | ~/vb6816d/ |
+| vbpi-arm64 か vbpi-armhf (make できないときだけ。下を参照) | ~/vb6816d/ |
 
 pi と User は、~/vb6816d の下に同じ並びで置きます (pi の Makefile が ../User/jlisp.c を使うため)。
 
@@ -124,29 +124,29 @@ pi と User は、~/vb6816d の下に同じ並びで置きます (pi の Makefil
 ```sh
 $ cd ~/vb6816d/pi
 $ make
-$ cp vbisp ..
+$ cp vbpi ..
 $ cd ..
-$ ./vbisp info fw2.jlp
+$ ./vbpi info fw2.jlp
 $ mkdir unit1
 ```
 
 **表示** (make の結果。警告や error の行が出なければ成功):
 
 ```text
-cc -O2 -Wall -Wextra -o vbisp main.c isp.c patch.c sha256.c hal_bcm.c ../User/jlisp.c
+cc -O2 -Wall -Wextra -o vbpi main.c isp.c patch.c sha256.c hal_bcm.c ../User/jlisp.c
 ```
 
 `make: command not found` や `cc: not found` と出たら、`sudo apt install make gcc` で入れてから make をやり直します。
 
-make できないときは、ビルド済みのものを使います。`uname -m` の表示が `aarch64` なら vbisp-arm64、`armv7l` なら vbisp-armhf を ~/vb6816d にコピーし、次のようにします。
+make できないときは、ビルド済みのものを使います。`uname -m` の表示が `aarch64` なら vbpi-arm64、`armv7l` なら vbpi-armhf を ~/vb6816d にコピーし、次のようにします。
 
 ```sh
 $ cd ~/vb6816d
-$ mv vbisp-arm64 vbisp
-$ chmod +x vbisp
+$ mv vbpi-arm64 vbpi
+$ chmod +x vbpi
 ```
 
-vbisp-armhf のときは、mv の行の vbisp-arm64 を vbisp-armhf にします。そのあと、上の `./vbisp info fw2.jlp` と `mkdir unit1` を実行します。
+vbpi-armhf のときは、mv の行の vbpi-arm64 を vbpi-armhf にします。そのあと、上の `./vbpi info fw2.jlp` と `mkdir unit1` を実行します。
 
 **表示** (info の結果。最初の行が出れば成功):
 
@@ -157,8 +157,8 @@ loader 2252 bytes, chipkey 7DF1, encrypted 0x1220+0x4CF30, 2 masks, 17 sectors
 
 unit1 は 1 個目の控えを置くディレクトリです。**個体ごとに別のディレクトリにしてください** (2 個目は unit2)。
 
-### 1.3 本製品の電源を入れるタイミング (vbisp の全コマンドで共通)
-vbisp のコマンド (check、write など) を実行すると、次の表示が出ます。表示に合わせて操作してください。
+### 1.3 本製品の電源を入れるタイミング (vbpi の全コマンドで共通)
+vbpi のコマンド (check、write など) を実行すると、次の表示が出ます。表示に合わせて操作してください。
 
 | 表示 | 操作 |
 |---|---|
@@ -174,7 +174,7 @@ vbisp のコマンド (check、write など) を実行すると、次の表示�
 **入力**:
 
 ```sh
-$ sudo ./vbisp --backup-dir unit1 check fw2.jlp | tee unit1/check.log
+$ sudo ./vbpi --backup-dir unit1 check fw2.jlp | tee unit1/check.log
 ```
 
 実行したあとは、表示に合わせて次の順に操作します (1.3 節の表と同じ)。
@@ -207,7 +207,7 @@ reset sent; the app starts
 | 表示 | 意味 |
 |---|---|
 | `original firmware saved to unit1/backup.bin` | 成功。購入時のファームウェアの控えを作った |
-| `the target already has the new firmware, nothing to write` | もう書き込み済み。[第 2 部](guide-2-jlmon.md) へ進む |
+| `the target already has the new firmware, nothing to write` | もう書き込み済み。[第 2 部](guide-2-vbpc.md) へ進む |
 | `the target is NOT the expected original firmware` と `nothing written` | 想定と違う中身。何も書いていない |
 
 読み出しの間は、16KB ごと (約 1.2 秒ごと) に `.` が 1 つ増えます (512KB で 32 個)。`.` が増えていれば止まっていません。
@@ -225,14 +225,14 @@ read 1: ...................... 512KB in 38102 ms
 
 ### 1.5 backup.bin を PC へコピーする
 
-Raspberry Pi の ~/vb6816d/unit1/backup.bin を、PC にもコピーしてください。第 2 部の jlmon で使います (PC の置き場所は [第 2 部](guide-2-jlmon.md) の 2.2 節)。
+Raspberry Pi の ~/vb6816d/unit1/backup.bin を、PC にもコピーしてください。第 2 部の vbpc で使います (PC の置き場所は [第 2 部](guide-2-vbpc.md) の 2.2 節)。
 
 ### 1.6 書かずに試す (--dry-run、約 80 秒)
 
 **入力**:
 
 ```sh
-$ sudo ./vbisp --backup-dir unit1 --dry-run write fw2.jlp | tee unit1/dry.log
+$ sudo ./vbpi --backup-dir unit1 --dry-run write fw2.jlp | tee unit1/dry.log
 ```
 
 **表示** (成功。途中の行は省略):
@@ -252,7 +252,7 @@ dry run: 17 sectors would be written
 **入力**:
 
 ```sh
-$ sudo ./vbisp --backup-dir unit1 write fw2.jlp | tee unit1/write.log
+$ sudo ./vbpi --backup-dir unit1 write fw2.jlp | tee unit1/write.log
 ```
 
 **表示** (成功。途中の行は省略):
@@ -272,16 +272,16 @@ reset sent; the app starts
 `reset sent; the app starts` のあと、本製品が起動し、購入時と同じく全点灯します。
 「スマートライト」のあと「フェードアウト」で消灯、「フェードイン」で点灯すれば成功です。
 
-**操作**: スイッチを切り、本製品を USB-A メスから抜きます。Raspberry Pi での作業はここまでで終わりです。購入時の状態に戻すときは、[第 2 部の 2.7 節](guide-2-jlmon.md#27-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) の方法で行います。
+**操作**: スイッチを切り、本製品を USB-A メスから抜きます。Raspberry Pi での作業はここまでで終わりです。購入時の状態に戻すときは、[第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の方法で行います。
 
 ### 1.9 困ったとき
 
 | 表示、症状 | 原因 | 対処 |
 |---|---|---|
-| `Permission denied` | 実行の許可が無い (ビルド済みのものをコピーしたとき) | `chmod +x vbisp` |
+| `Permission denied` | 実行の許可が無い (ビルド済みのものをコピーしたとき) | `chmod +x vbpi` |
 | make で `fatal error: ../User/jlisp.h: No such file or directory` | User が pi と同じ並びに無い | ~/vb6816d の下に pi と User を並べてコピーする |
-| `cannot execute binary file: Exec format error` | ビルド済みの vbisp が OS (32 ビットか 64 ビットか) に合わない | 1.2 節のとおり make で作る。または `uname -m` に合うビルド済みのものを使う |
-| `cannot open /dev/gpiomem: Permission denied` | sudo を付けていない | `sudo ./vbisp ...` |
+| `cannot execute binary file: Exec format error` | ビルド済みの vbpi が OS (32 ビットか 64 ビットか) に合わない | 1.2 節のとおり make で作る。または `uname -m` に合うビルド済みのものを使う |
+| `cannot open /dev/gpiomem: Permission denied` | sudo を付けていない | `sudo ./vbpi ...` |
 | `cannot create unit1/backup_....bin` | unit1 が無い (何も書いていない) | `mkdir unit1` のあと、もう一度実行する |
 | `D+ or D- stays low (check the pull-ups and wiring)` | 抵抗が GPIO22 につながっていない | 1.1 節の配線を確かめる |
 | `no chip ID after N tries` | 電源を入れるのが遅い。D+ と D- が逆。線が長い | スイッチを切り、もう一度実行する。`Turn the target power ON now` のあと 1 秒ほどで入れる |
@@ -290,9 +290,9 @@ reset sent; the app starts
 | `could not get two matching reads` | 読み出しの誤りが続いた | 線を短くし、もう一度実行する |
 | `protect bits set in SR1, stop` | Flash の保護が立っている | 何もしない。相談する |
 | `WARNING: unit1/backup.bin exists but is of another unit` | 別の個体と同じディレクトリを使った | 個体ごとに `--backup-dir` を分け、check からやり直す |
-| `STOPPED at 0x...` または `verify: N sectors differ` | 書き込みの途中で誤りが続いた | `sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻してから (表示は [第 2 部の 2.7 節](guide-2-jlmon.md#27-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) の手順 2 と同じ)、1.7 節をもう一度 |
+| `STOPPED at 0x...` または `verify: N sectors differ` | 書き込みの途中で誤りが続いた | `sudo ./vbpi --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻してから (表示は [第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の手順 2 と同じ)、1.7 節をもう一度 |
 | Ctrl+C で止めたあと、本製品が起動しない | Raspberry Pi のピンが出力のまま | `pinctrl set 17 ip`、`pinctrl set 27 ip`、`pinctrl set 22 ip` のあと、電源を入れ直す |
 
 ---
 
-次は [第 2 部: USB でファームウェアの読み出しと書き込みを行う (jlmon)](guide-2-jlmon.md) です。
+次は [第 2 部: USB でファームウェアの読み出しと書き込みを行う (vbpc)](guide-2-vbpc.md) です。

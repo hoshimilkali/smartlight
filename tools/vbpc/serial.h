@@ -1,4 +1,4 @@
-// serial.h - Windows の COM ポート (USB の CDC、usbser.sys) を開いて読み書きする (jlmon、2026/12/26)
+// serial.h - Windows の COM ポート (USB の CDC、usbser.sys) を開いて読み書きする (vbpc、2026/12/26)
 #ifndef SERIAL_H
 #define SERIAL_H
 

@@ -1,4 +1,4 @@
-// serial.c - Windows の COM ポートの読み書き (jlmon、2026/12/26)
+// serial.c - Windows の COM ポートの読み書き (vbpc、2026/12/26)
 //
 // 受けたバイトはこのファイルの中の緩衝 (g_rx) に溜め、ser_readline で行に切り分ける。
 // ReadFile の待ちは COMMTIMEOUTS で決める: ReadIntervalTimeout = MAXDWORD、ReadTotalTimeoutMultiplier = MAXDWORD、

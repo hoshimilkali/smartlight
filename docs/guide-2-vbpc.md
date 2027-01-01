@@ -1,8 +1,8 @@
-# VB6816D の書き替えのチュートリアル 第 2 部: USB での読み出しと書き込み (jlmon)
+# VB6816D の書き替えのチュートリアル 第 2 部: USB での読み出しと書き込み (vbpc)
 
 [第 1 部](guide-1-firstwrite.md) で初回の書き込みを終えた本製品 (ダイソーの「ボイスコントロールライト」) を、PC の USB から読み書きする手順です。
 
-手順の要点だけを見たいときは [簡略版の第 2 部](quick-2-jlmon.md) を読んでください。
+手順の要点だけを見たいときは [簡略版の第 2 部](quick-2-vbpc.md) を読んでください。
 
 ## 0. はじめに
 
@@ -13,7 +13,7 @@
 **入力** (Windows の PowerShell。`PS C:\vb6816d>` は打たない):
 
 ```powershell
-PS C:\vb6816d> .\jlmon.exe status
+PS C:\vb6816d> .\vbpc.exe status
 ```
 
 **表示** (画面に出る文字。数値は毎回、また個体ごとに違う):
@@ -27,20 +27,20 @@ PS C:\vb6816d> .\jlmon.exe status
 ### 0.2 先に知っておくこと
 
 - **電源を 2 か所から同時に供給しないでください。** 第 2 部では PC の USB だけから供給します (本製品は Raspberry Pi の線から外す。2.7 節の手順 2 だけは、PC から外して Raspberry Pi から供給する)
-- **第 1 部で作った backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [2.7 節](#27-購入時の状態に戻す-jlmon-の-flash-と-vbisp-の-restore) にあります
+- **第 1 部で作った backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [2.7 節](#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) にあります
 - 常駐のモニタ (PC から読み書きするための小さなプログラム) は、PC の USB につないだときに約 3 秒、PC からの接続を待ちます。そのあいだは音声を受け付けません
-- jlmon は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、2.8 節を読んでください
+- vbpc は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、2.8 節を読んでください
 - 個体識別番号: Flash の 0x7EF00 からの 10 バイト。個体ごとに違うので、控えのファイルの名前に使います (表示の中では BTIF と書かれます)
 
 ---
 
-## 2. USB でファームウェアの読み出しと書き込みを行う (jlmon)
+## 2. USB でファームウェアの読み出しと書き込みを行う (vbpc)
 
 ### 2.1 しくみ
 
-本製品を PC に差すと、常駐のモニタが**約 3 秒だけ** COM ポートになり、jlmon からの合図を待ちます。
-そのため、**いつも先に jlmon を起動し、そのあと本製品を PC に差す (または差し直す)** 順にします。
-jlmon が終わってポートを閉じると、10 秒後に本製品は普段どおり起動します。
+本製品を PC に差すと、常駐のモニタが**約 3 秒だけ** COM ポートになり、vbpc からの合図を待ちます。
+そのため、**いつも先に vbpc を起動し、そのあと本製品を PC に差す (または差し直す)** 順にします。
+vbpc が終わってポートを閉じると、10 秒後に本製品は普段どおり起動します。
 
 ### 2.2 PC の準備
 
@@ -48,11 +48,11 @@ Windows 11 の PC を使います。次のファイルを PC に置きます。
 
 | ファイル | PC の置き場所 | 内容 |
 |---|---|---|
-| jlmon.exe | C:\vb6816d\ | USB で読み書きする道具 (ビルド済み) |
+| vbpc.exe | C:\vb6816d\ | USB で読み書きする道具 (ビルド済み) |
 | fw2.jlp | C:\vb6816d\ | 差分のファイル (第 1 部で使ったものと同じ) |
 | backup.bin | C:\vb6816d\unit1\ | 第 1 部の 1.5 節でコピーした、購入時のファームウェアの控え |
 
-jlmon.exe と fw2.jlp は、GitHub のこのリポジトリから取ります。ブラウザで取るときは、リポジトリのページの「Code」ボタンから「Download ZIP」を選び、ZIP の中のフォルダの中身を C:\vb6816d に展開します。git で取るときは、次のようにします (`<リポジトリの URL>` は「Code」ボタンに表示される URL)。
+vbpc.exe と fw2.jlp は、GitHub のこのリポジトリから取ります。ブラウザで取るときは、リポジトリのページの「Code」ボタンから「Download ZIP」を選び、ZIP の中のフォルダの中身を C:\vb6816d に展開します。git で取るときは、次のようにします (`<リポジトリの URL>` は「Code」ボタンに表示される URL)。
 
 ```powershell
 PS C:\> git clone <リポジトリの URL> C:\vb6816d
@@ -64,17 +64,17 @@ PS C:\> git clone <リポジトリの URL> C:\vb6816d
 
 ```powershell
 PS C:\vb6816d> mkdir dump
-PS C:\vb6816d> Unblock-File .\jlmon.exe
+PS C:\vb6816d> Unblock-File .\vbpc.exe
 ```
 
-dump フォルダがあると、jlmon は控えをその中に作ります。このあとのコマンドは、すべて C:\vb6816d で実行します。
+dump フォルダがあると、vbpc は控えをその中に作ります。このあとのコマンドは、すべて C:\vb6816d で実行します。
 
 ### 2.3 つないで状態を見る (status)
 
 **入力**:
 
 ```powershell
-PS C:\vb6816d> .\jlmon.exe status
+PS C:\vb6816d> .\vbpc.exe status
 ```
 
 **操作**: 何も表示されずに待つ (90 秒まで) ので、本製品を PC の USB に差します。
@@ -86,7 +86,7 @@ PS C:\vb6816d> .\jlmon.exe status
 [INFO] monitor version 4, JEDEC 856013, SR1 00, SR2 00, 7 write windows
 [INFO] write window 1: 0x03000-0x03FFF (1 sectors)
 [INFO] protected 0x00000-0x00FFF header   flash header and uboot
-[INFO] the monitor resets the target 10 s after the port is closed (or run: jlmon reset)
+[INFO] the monitor resets the target 10 s after the port is closed (or run: vbpc reset)
 ```
 
 `connected to COMn` が出れば成功です。`protected` は、モニタが書き替えを拒む範囲です。
@@ -98,7 +98,7 @@ PS C:\vb6816d> .\jlmon.exe status
 **入力**:
 
 ```powershell
-PS C:\vb6816d> .\jlmon.exe register unit1\backup.bin fw2.jlp
+PS C:\vb6816d> .\vbpc.exe register unit1\backup.bin fw2.jlp
 ```
 
 **表示** (成功):
@@ -111,7 +111,7 @@ PS C:\vb6816d> .\jlmon.exe register unit1\backup.bin fw2.jlp
 - ファイルの名前は個体識別番号です。もう一度実行すると `is already registered with the same content` と出ます (これも成功)
 - `is not the original firmware of the patch (SHA-256 differs); not registered` が出たら、指定したファイルが購入時のファームウェアではありません。backup.bin を指定してください
 
-登録しておくと、購入時のファームウェアに対する差分のファイル (例: fw3.jlp) を使って、`.\jlmon.exe patch fw3.jlp` で書き込みができるようになります。
+登録しておくと、購入時のファームウェアに対する差分のファイル (例: fw3.jlp) を使って、`.\vbpc.exe patch fw3.jlp` で書き込みができるようになります。
 
 ### 2.5 ファイルに読み出す (read)
 
@@ -120,7 +120,7 @@ PS C:\vb6816d> .\jlmon.exe register unit1\backup.bin fw2.jlp
 **入力**:
 
 ```powershell
-PS C:\vb6816d> .\jlmon.exe read 0 0x80000 dump\unit1_a.bin
+PS C:\vb6816d> .\vbpc.exe read 0 0x80000 dump\unit1_a.bin
 ```
 
 **操作**: 本製品を PC から抜いて、差し直します。
@@ -137,7 +137,7 @@ PS C:\vb6816d> .\jlmon.exe read 0 0x80000 dump\unit1_a.bin
 **入力** (2 回目。起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\jlmon.exe read 0 0x80000 dump\unit1_b.bin
+PS C:\vb6816d> .\vbpc.exe read 0 0x80000 dump\unit1_b.bin
 PS C:\vb6816d> Get-FileHash dump\unit1_a.bin, dump\unit1_b.bin
 ```
 
@@ -145,12 +145,12 @@ PS C:\vb6816d> Get-FileHash dump\unit1_a.bin, dump\unit1_b.bin
 
 ### 2.6 ファイルを書き戻す (flash)
 
-jlmon は、ファイルといまの中身を 4KB ごとに比べ、違う所だけを書きます。まず、書かずに試します。
+vbpc は、ファイルといまの中身を 4KB ごとに比べ、違う所だけを書きます。まず、書かずに試します。
 
 **入力** (起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\jlmon.exe flash --dry-run dump\unit1_a.bin
+PS C:\vb6816d> .\vbpc.exe flash --dry-run dump\unit1_a.bin
 ```
 
 **表示** (読み出したあと何も変えていない場合):
@@ -166,45 +166,45 @@ PS C:\vb6816d> .\jlmon.exe flash --dry-run dump\unit1_a.bin
 **入力** (起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\jlmon.exe flash dump\unit1_a.bin
+PS C:\vb6816d> .\vbpc.exe flash dump\unit1_a.bin
 ```
 
 **表示** (違う所があった場合。無ければ `[INFO] nothing to write` と出て、これも成功):
 
 ```text
 [INFO] 2 sectors to write, 112 same, 14 protected and same, 0 protected and different
-[INFO] backup of 512KB saved to dump\jlmon_20270101_150102.bin
+[INFO] backup of 512KB saved to dump\vbpc_20270101_150102.bin
 [INFO] 0x4F000 written and verified, crc 1234 (1/2)
 [INFO] 0x50000 written and verified, crc 9ABC (2/2)
 [INFO] flash done: 2 sectors in 1320 ms
 ```
 
 - `flash done` が出れば成功です
-- 書く前の中身は dump\jlmon_<時刻>.bin に自動で残ります。戻すときは、このファイルを同じように flash します
-- 書いたファイルで本製品が正しく動かなくなっても、モニタは電源を入れるたびに約 3 秒現れるので、先に jlmon を起動しておけば書き戻せます
+- 書く前の中身は dump\vbpc_<時刻>.bin に自動で残ります。戻すときは、このファイルを同じように flash します
+- 書いたファイルで本製品が正しく動かなくなっても、モニタは電源を入れるたびに約 3 秒現れるので、先に vbpc を起動しておけば書き戻せます
 
-### 2.7 購入時の状態に戻す (jlmon の flash と vbisp の restore)
+### 2.7 購入時の状態に戻す (vbpc の flash と vbpi の restore)
 
 第 1 部の 1.4 節で作った backup.bin を使い、次の 2 段階で購入時の中身に戻します。第 2 部の flash や patch で書いた部分も戻ります。
 
 | 手順 | 道具 | 戻す所 |
 |---|---|---|
-| 1 | PC の jlmon (flash --force) | 守るセクタ (モニタが起動に使うセクタ) の外のすべて |
-| 2 | Raspberry Pi の vbisp (restore) | 第 1 部で書いた 17 セクタ。このうち守るセクタの 4 つ (0x04000、0x46000、0x60000、0x61000) は、手順 1 では戻らない |
+| 1 | PC の vbpc (flash --force) | 守るセクタ (モニタが起動に使うセクタ) の外のすべて |
+| 2 | Raspberry Pi の vbpi (restore) | 第 1 部で書いた 17 セクタ。このうち守るセクタの 4 つ (0x04000、0x46000、0x60000、0x61000) は、手順 1 では戻らない |
 
-- jlmon は守るセクタを書けないので、17 セクタのほかの守るセクタは、いつも購入時の中身のままです。そのため、2 つの手順で全部が戻ります
-- 順序を逆にはできません。手順 2 のあとは常駐のモニタが無くなり、jlmon で読み書きできなくなるためです
+- vbpc は守るセクタを書けないので、17 セクタのほかの守るセクタは、いつも購入時の中身のままです。そのため、2 つの手順で全部が戻ります
+- 順序を逆にはできません。手順 2 のあとは常駐のモニタが無くなり、vbpc で読み書きできなくなるためです
 - backup.bin は、その個体の check で作ったものを使います。別の個体の backup.bin では、手順 2 は何もせずに止まります
-- **手順 1 で別の個体の backup.bin を書かないでください。** jlmon は守るセクタの外の中身を確かめずに書きます
+- **手順 1 で別の個体の backup.bin を書かないでください。** vbpc は守るセクタの外の中身を確かめずに書きます
 
-#### 手順 1: 守るセクタの外を戻す (jlmon)
+#### 手順 1: 守るセクタの外を戻す (vbpc)
 
 まず書かずに試します。
 
 **入力** (起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\jlmon.exe flash --force --dry-run unit1\backup.bin
+PS C:\vb6816d> .\vbpc.exe flash --force --dry-run unit1\backup.bin
 ```
 
 **表示** (fw2.jlp を書いたままの個体の例。数は個体と使い方で違う):
@@ -227,13 +227,13 @@ PS C:\vb6816d> .\jlmon.exe flash --force --dry-run unit1\backup.bin
 **入力** (起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\jlmon.exe flash --force unit1\backup.bin
+PS C:\vb6816d> .\vbpc.exe flash --force unit1\backup.bin
 ```
 
 **表示** (途中の行は省略):
 
 ```text
-[INFO] backup of 512KB saved to dump\jlmon_20270101_150102.bin
+[INFO] backup of 512KB saved to dump\vbpc_20270101_150102.bin
 [INFO] 0x10000 written and verified, crc A3FD (1/13)
 (書くセクタの数だけ続く)
 [INFO] flash done: 13 sectors in 9000 ms
@@ -242,9 +242,9 @@ PS C:\vb6816d> .\jlmon.exe flash --force unit1\backup.bin
 `flash done` が出れば成功です。このあと本製品は、モニタと購入時のアプリで起動します (追加の音声には反応しない)。
 
 - 表示の例の数と時間は、説明のための値です (この手順は実機で未確認)
-- jlmon で接続できないとき (モニタが動かないとき) は、手順 1 を飛ばして手順 2 だけを行います。第 2 部で書いた部分は戻りませんが、第 1 部で書いた 17 セクタは戻ります
+- vbpc で接続できないとき (モニタが動かないとき) は、手順 1 を飛ばして手順 2 だけを行います。第 2 部で書いた部分は戻りませんが、第 1 部で書いた 17 セクタは戻ります
 
-#### 手順 2: 残りを戻す (vbisp)
+#### 手順 2: 残りを戻す (vbpi)
 
 **操作**: 本製品を PC から外し、[第 1 部の 1.1 節](guide-1-firstwrite.md#11-配線) のとおり Raspberry Pi につなぎ、スイッチを切っておきます。Raspberry Pi の unit1/backup.bin が無くなっていたら、PC の C:\vb6816d\unit1\backup.bin を Raspberry Pi の ~/vb6816d/unit1/ に戻します。
 
@@ -252,7 +252,7 @@ PS C:\vb6816d> .\jlmon.exe flash --force unit1\backup.bin
 
 ```sh
 $ cd ~/vb6816d
-$ sudo ./vbisp --backup-dir unit1 --dry-run restore fw2.jlp unit1/backup.bin | tee unit1/restore_dry.log
+$ sudo ./vbpi --backup-dir unit1 --dry-run restore fw2.jlp unit1/backup.bin | tee unit1/restore_dry.log
 ```
 
 **表示** (手順 1 のあとの例。途中の行は省略):
@@ -267,7 +267,7 @@ dry run: 4 sectors would be restored
 **入力** (戻す。途中でスイッチを切ったり、Ctrl+C で止めたりしないでください):
 
 ```sh
-$ sudo ./vbisp --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/restore.log
+$ sudo ./vbpi --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/restore.log
 ```
 
 **表示** (成功。途中の行は省略):
@@ -299,10 +299,10 @@ reset sent; the app starts
 
 | 表示、症状 | 原因 | 対処 |
 |---|---|---|
-| jlmon.exe を起動できない | ダウンロードしたファイルのブロック | `Unblock-File .\jlmon.exe` |
-| `[ERROR] no COM port appeared in 90 s` | 本製品を差し直していない。第 1 部の 1.0 節の配線の誤り。USB ハブを通している | jlmon を起動したあとに差し直す。PC に直接差す |
+| vbpc.exe を起動できない | ダウンロードしたファイルのブロック | `Unblock-File .\vbpc.exe` |
+| `[ERROR] no COM port appeared in 90 s` | 本製品を差し直していない。第 1 部の 1.0 節の配線の誤り。USB ハブを通している | vbpc を起動したあとに差し直す。PC に直接差す |
 | 「不明な USB デバイス (デバイス記述子要求の失敗)」 | Raspberry Pi の線が残っている。DP+ と DP- が逆 | Raspberry Pi の線を外す。[第 1 部](guide-1-firstwrite.md) の 1.0 節の配線を確かめる |
-| `[ERROR] the monitor did not answer MON on COMn` | 接続が遅れた | jlmon を起動してから、もう一度差し直す |
+| `[ERROR] the monitor did not answer MON on COMn` | 接続が遅れた | vbpc を起動してから、もう一度差し直す |
 | `[ERROR] cannot open COMn` | ほかのソフトがポートを開いている | ほかのソフトを閉じる |
 | `protected, differs from the file (not written)` と `nothing written` | 別の個体のファイルを書こうとした | その個体から読み出したファイルを使う |
 | `[ERROR] no original firmware for this unit` | 登録していない。または別のフォルダで実行した | 2.4 節の register を、同じフォルダで行う |
@@ -312,7 +312,7 @@ reset sent; the app starts
 
 ### 2.9 命令とオプションの一覧
 
-`.\jlmon.exe --help` でも、命令とオプションの一覧 (英語) が表示されます。どの命令も、先に jlmon を起動してから本製品を差します (register だけは本製品につながない)。
+`.\vbpc.exe --help` でも、命令とオプションの一覧 (英語) が表示されます。どの命令も、先に vbpc を起動してから本製品を差します (register だけは本製品につながない)。
 
 **命令**
 
@@ -341,18 +341,18 @@ reset sent; the app starts
 | `--address <番地>` | .bin を置く番地 (flash、verify)、消去の始め (erase)。.hex と .srec は番地を持つので付けない | 0 |
 | `--length <長さ>` | 消去の長さ (erase) | |
 | `--format <形式>` | bin、hex、srec のどれか | ファイルの名前の拡張子から |
-| `--backup <ファイル>` | 書く前の 512KB の控えの置き場所 (flash、erase、patch) | dump\jlmon_<時刻>.bin |
+| `--backup <ファイル>` | 書く前の 512KB の控えの置き場所 (flash、erase、patch) | dump\vbpc_<時刻>.bin |
 | `--dry-run` | 書くセクタを表示するだけで、書かない (flash、erase、patch) | |
 | `--all` | 同じ中身のセクタも書く (flash)。消去済みのセクタも消去する (erase) | |
 | `--force` | 守るセクタがファイルと違っても進む (flash)。守るセクタは書かない (2.7 節) | |
 | `--reset` | 終わりに本製品をリセットする | |
 | `--orig <ファイル>` | patch で、登録したものの代わりに使う購入時のファームウェア | dump\orig\<個体識別番号>.bin |
 
-`--reset` を付けなくても、jlmon がポートを閉じて 10 秒たつと、本製品は普段どおり起動します。
+`--reset` を付けなくても、vbpc がポートを閉じて 10 秒たつと、本製品は普段どおり起動します。
 
-**jlmon が守ること**
+**vbpc が守ること**
 
-- 書く前 (flash、erase、patch) に 512KB を読み、dump\jlmon_<時刻>.bin に残す。戻すときは、そのファイルを flash する
+- 書く前 (flash、erase、patch) に 512KB を読み、dump\vbpc_<時刻>.bin に残す。戻すときは、そのファイルを flash する
 - 守るセクタ (起動してモニタに入るまでに使うセクタ) は書かず、消去もしない。モニタの側でも拒否する
 - flash で、守るセクタのいまの中身がファイルと違えば、何も書かずに止まる (`--force` なら知らせて、守るセクタを飛ばして進む)
 - 書いたセクタは読み直して照合する

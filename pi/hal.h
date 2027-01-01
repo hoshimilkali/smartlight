@@ -1,4 +1,4 @@
-// hal.h - vbisp のピンと時間の層 (2026/12/29)
+// hal.h - vbpi のピンと時間の層 (2026/12/29)
 //
 // Raspberry Pi 4 以前は hal_bcm.c (/dev/gpiomem)。GPIO の無い PC で差分の処理だけを試すときは hal_none.c。
 // Pi 5 (RP1) は、あとで別の hal_*.c を足す。

@@ -1,4 +1,4 @@
-// jlmon.c - VB6816D の常駐のモニタ (USB の仮想 COM ポート) で Flash を読み書きする道具 (2026/12/26)
+// vbpc.c - VB6816D の常駐のモニタ (USB の仮想 COM ポート) で Flash を読み書きする道具 (2026/12/26)
 //
 // 使い方は usage() を見よ。命令の形は wlink に似せた (status、dump、flash、erase、reset)。read と verify は esptool から取った。
 // flash は flashrom と同じく、ファイルの中身といまの中身をセクタ (4KB) ごとに比べ、違うセクタだけを消去して書く。
@@ -6,11 +6,11 @@
 // 書いてよいかはモニタの I の答え (wr のあとの範囲の組) で決め、下の名前の表は表示と照合だけに使う。
 //
 // ビルド (Windows、Strawberry Perl の gcc):
-//   cd tools\jlmon
-//   C:\Strawberry\c\bin\gcc -O2 -Wall -o jlmon.exe jlmon.c mon.c serial.c fileio.c ..\..\pi\patch.c ..\..\pi\sha256.c -lsetupapi
-// (patch と register のため、vbisp の差分の処理 pi/patch.c と sha256.c も入れる。2026/12/31)
+//   cd tools\vbpc
+//   C:\Strawberry\c\bin\gcc -O2 -Wall -o vbpc.exe vbpc.c mon.c serial.c fileio.c ..\..\pi\patch.c ..\..\pi\sha256.c -lsetupapi
+// (patch と register のため、vbpi の差分の処理 pi/patch.c と sha256.c も入れる。2026/12/31)
 // X: (ch32 の共有) の上で作ると FreeBSD の実行の許可が付かず、Windows から実行すると「アクセスが拒否された」になる。
-// ch32 で chmod +x tools/jlmon/jlmon.exe を付けてから使う (2026/12/26)
+// ch32 で chmod +x tools/vbpc/vbpc.exe を付けてから使う (2026/12/26)
 
 #include <windows.h>
 #include <stdio.h>
@@ -66,9 +66,9 @@ static struct fimage g_im;              // flash と verify のファイル
 
 static void usage(void) {
     printf(
-        "jlmon - read and write the VB6816D flash through the resident monitor (USB CDC)\n"
+        "vbpc - read and write the VB6816D flash through the resident monitor (USB CDC)\n"
         "\n"
-        "usage: jlmon [options] <command> [args]\n"
+        "usage: vbpc [options] <command> [args]\n"
         "commands:\n"
         "  status                       show the monitor info, the write window and the protected sectors\n"
         "  dump <address> <length>      print hex and ASCII\n"
@@ -76,9 +76,9 @@ static void usage(void) {
         "  flash <file>                 write only the sectors that differ (.bin, .hex, .srec, .img of mkwrimg.pl)\n"
         "  erase                        erase sectors (--address and --length, 4KB units)\n"
         "  verify <file>                compare the flash with the file\n"
-        "  patch <patch.jlp>            apply a vbisp patch file to this unit's original firmware (dump\\orig\\<BTIF>.bin)\n"
+        "  patch <patch.jlp>            apply a vbpi patch file to this unit's original firmware (dump\\orig\\<BTIF>.bin)\n"
         "                               and write the sectors that differ (VM and BTIF keep the target's values)\n"
-        "  register <backup.bin> <patch.jlp>  check that backup.bin (vbisp) is the original firmware of the patch\n"
+        "  register <backup.bin> <patch.jlp>  check that backup.bin (vbpi) is the original firmware of the patch\n"
         "                               and copy it to dump\\orig\\<BTIF>.bin (no target needed)\n"
         "  reset                        reset the target (Q); the app starts\n"
         "  term                         talk to the monitor (Backspace edits the line, Enter sends it, Ctrl+] quits)\n"
@@ -89,14 +89,14 @@ static void usage(void) {
         "  --address <a>     where a .bin goes (flash, verify) or the erase start\n"
         "  --length <n>      erase length\n"
         "  --format <f>      bin, hex, srec or img (default: from the file name)\n"
-        "  --backup <file>   where to save the 512KB backup before writing (default dump\\jlmon_<time>.bin)\n"
+        "  --backup <file>   where to save the 512KB backup before writing (default dump\\vbpc_<time>.bin)\n"
         "  --dry-run         show what would be written, write nothing\n"
         "  --all             also write sectors that are already the same\n"
         "  --force           go on when a protected sector differs from the file (it is still not written)\n"
         "  --reset           reset the target at the end\n"
         "  --orig <file>     patch: use this original firmware instead of dump\\orig\\<BTIF>.bin\n"
         "numbers: decimal or 0x... (hex)\n"
-        "The monitor waits about 3 s after power-on for the PC: start jlmon first, then power the target.\n");
+        "The monitor waits about 3 s after power-on for the PC: start vbpc first, then power the target.\n");
 }
 
 static int parse_num(const char *s, unsigned int *v) {
@@ -144,13 +144,13 @@ static unsigned int check_table(int verbose) {
         if (prot_mon != prot_tab) {
             bad++;
             if (verbose) {
-                printf("[WARN] sector 0x%05X: monitor says %s, jlmon's table says %s\n", a,
+                printf("[WARN] sector 0x%05X: monitor says %s, vbpc's table says %s\n", a,
                        prot_mon ? "protected" : "writable", prot_tab ? "protected" : "writable");
             }
         }
     }
     if (bad && !verbose) {
-        printf("[WARN] %u sectors: the monitor's write window differs from jlmon's table of protected sectors "
+        printf("[WARN] %u sectors: the monitor's write window differs from vbpc's table of protected sectors "
                "(monitor version %u; the window decides)\n", bad, g_mi.ver);
     }
     return bad;
@@ -185,7 +185,7 @@ static void finish(void) {
             printf("[WARN] no answer to reset\n");
         }
     } else {
-        printf("[INFO] the monitor resets the target 10 s after the port is closed (or run: jlmon reset)\n");
+        printf("[INFO] the monitor resets the target 10 s after the port is closed (or run: vbpc reset)\n");
     }
     mon_close();
 }
@@ -196,7 +196,7 @@ static int read_all_flash(void) {
     return mon_read(0, FLASH_SIZE, g_cur, 1);
 }
 
-// いまの中身を控えとして保存する (--backup か dump\jlmon_<時刻>.bin)
+// いまの中身を控えとして保存する (--backup か dump\vbpc_<時刻>.bin)
 static int save_backup(void) {
     char name[MAX_PATH];
     const char *path = g_opt.backup;
@@ -206,7 +206,7 @@ static int save_backup(void) {
         struct tm *tm = localtime(&t);
         DWORD at = GetFileAttributesA("dump");
         int d = at != INVALID_FILE_ATTRIBUTES && (at & FILE_ATTRIBUTE_DIRECTORY);
-        snprintf(name, sizeof(name), "%sjlmon_%04d%02d%02d_%02d%02d%02d.bin", d ? "dump\\" : "", tm->tm_year + 1900,
+        snprintf(name, sizeof(name), "%svbpc_%04d%02d%02d_%02d%02d%02d.bin", d ? "dump\\" : "", tm->tm_year + 1900,
                  tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min, tm->tm_sec);
         path = name;
     }
@@ -410,9 +410,9 @@ static int cmd_flash(void) {
 
 // ---- 差分のファイル (.jlp) を、その台の購入時のファームウェアの控えに当てて書く (2026/12/31) ----
 //
-// 差分のファイルは vbisp と同じもの (dump1.bin が元、tools/mkpatch.pl)。中のローダは使わない。
+// 差分のファイルは vbpi と同じもの (dump1.bin が元、tools/mkpatch.pl)。中のローダは使わない。
 // 台にいま入っている中身ではなく、PC にあるその台の控え (dump\orig\<BTIF の 10 バイト>.bin) に当てるので、
-// それまでに jlmon で何を書いた台でも、配った版の像になる。途中で止まっても、同じ命令をもう一度実行すればよい。
+// それまでに vbpc で何を書いた台でも、配った版の像になる。途中で止まっても、同じ命令をもう一度実行すればよい。
 // VM のバンクと BTIF (差分のファイルの除く範囲) は、台のいまの値を残す。
 
 static patch_t g_patch;                 // 差分のファイル
@@ -472,7 +472,7 @@ static const char *orig_dir(void) {
     return d;
 }
 
-// 控えの名前: <置き場所>\<BTIF (0x7EF00) の 10 バイトの 16 進>.bin (vbisp の backup_<...>.bin と同じ並び)
+// 控えの名前: <置き場所>\<BTIF (0x7EF00) の 10 バイトの 16 進>.bin (vbpi の backup_<...>.bin と同じ並び)
 static void orig_name(const uint8_t *img, char *path, size_t size) {
     char id[24];
     int i;
@@ -560,7 +560,7 @@ static int patch_build(const char *orig_path) {
     }
     printf("[INFO] original firmware of this unit: %s\n", orig_path);
     if (!load_512k(orig_path, g_orig)) {
-        printf("[ERROR] no original firmware for this unit (register its vbisp backup.bin first); nothing written\n");
+        printf("[ERROR] no original firmware for this unit (register its vbpi backup.bin first); nothing written\n");
         return 0;
     }
     if (memcmp(g_orig + 0x7EF00, g_cur + 0x7EF00, 10) != 0) {
@@ -862,7 +862,7 @@ int main(int argc, char **argv) {
             fprintf(stderr, "[ERROR] cannot create %s\n", g_opt.log);
             return 1;
         }
-        fprintf(g_log, "--- %04d/%02d/%02d %02d:%02d:%02d jlmon %s", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday,
+        fprintf(g_log, "--- %04d/%02d/%02d %02d:%02d:%02d vbpc %s", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday,
                 tm->tm_hour, tm->tm_min, tm->tm_sec, cmd);
         for (i = 1; i < npos; i++) {
             fprintf(g_log, " %s", pos[i]);

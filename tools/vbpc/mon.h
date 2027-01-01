@@ -1,4 +1,4 @@
-// mon.h - VB6816D の常駐のモニタ (payload/usbcdc.c、MON=1) との通信 (jlmon、2026/12/26)
+// mon.h - VB6816D の常駐のモニタ (payload/usbcdc.c、MON=1) との通信 (vbpc、2026/12/26)
 #ifndef MON_H
 #define MON_H
 

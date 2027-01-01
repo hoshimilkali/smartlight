@@ -1,15 +1,15 @@
-// main.c - vbisp: Raspberry Pi の GPIO から ISP で VB6816D (BR25) の Flash を読み書きする (2026/12/29)
+// main.c - vbpi: Raspberry Pi の GPIO から ISP で VB6816D (BR25) の Flash を読み書きする (2026/12/29)
 //
 // 設計は docs/pi-firstwrite.md。買ったばかりの VB6816D に、dump1.bin との差分のファイル (.jlp、tools/mkpatch.pl) だけで
 // 最新のファームウェアを書く。元のファームウェアの中身は持たない (ターゲットから読んだものを使う)。
 //
 // 命令:
-//   vbisp [options] check <patch.jlp>             読んで、元の像と同じかと、差分が当たるかを確かめる (書かない)
-//   vbisp [options] write <patch.jlp>             確かめてから書き、読み直して照合し、リセットしてアプリを起動する
-//   vbisp [options] restore <patch.jlp> <backup>  書くセクタだけを、その台の控え (write のときに残したもの) に戻す
-//   vbisp [options] read <patch.jlp> <out.bin>    512KB を読んで保存する (ローダは差分のファイルのものを使う)
-//   vbisp apply <patch.jlp> <in.bin> <out.bin>    ターゲットにつながず、像のファイルに差分を当てる (試験用)
-//   vbisp info <patch.jlp>                        差分のファイルの中身を表示する
+//   vbpi [options] check <patch.jlp>              読んで、元の像と同じかと、差分が当たるかを確かめる (書かない)
+//   vbpi [options] write <patch.jlp>              確かめてから書き、読み直して照合し、リセットしてアプリを起動する
+//   vbpi [options] restore <patch.jlp> <backup>   書くセクタだけを、その台の控え (write のときに残したもの) に戻す
+//   vbpi [options] read <patch.jlp> <out.bin>     512KB を読んで保存する (ローダは差分のファイルのものを使う)
+//   vbpi apply <patch.jlp> <in.bin> <out.bin>     ターゲットにつながず、像のファイルに差分を当てる (試験用)
+//   vbpi info <patch.jlp>                         差分のファイルの中身を表示する
 //
 // 安全のため (CLAUDE.md の「安全上の注意」):
 //   - 書くのは差分のファイルのセクタだけで、ローダも同じ表のセクタにしか 0x02 と 0x20 を送らない (ローダの MAP と照らし合わせる)
@@ -848,7 +848,7 @@ static int cmd_cmdtest(const patch_t *p, uint32_t n) {
     int pat;
     int t;
 
-    // 念のため vbisp でも確かめる: 差分のファイルの表 (session_start でローダの表と一致を確かめる) にセクタ 125 が無いこと
+    // 念のため vbpi でも確かめる: 差分のファイルの表 (session_start でローダの表と一致を確かめる) にセクタ 125 が無いこと
     if ((p->map[(CT_ADR >> 12) >> 3] >> ((CT_ADR >> 12) & 7u)) & 1u) {
         printf("sector 0x%05X is in the write map of the loader, cmdtest refused\n", CT_ADR);
         return 0;
@@ -941,15 +941,15 @@ static void cmd_info(const patch_t *p) {
 }
 
 static void usage(void) {
-    printf("vbisp - write the VB6816D (BR25) flash through ISP from Raspberry Pi GPIO\n\n"
-           "usage: sudo ./vbisp [options] check <patch.jlp>\n"
-           "       sudo ./vbisp [options] write <patch.jlp>\n"
-           "       sudo ./vbisp [options] restore <patch.jlp> <backup.bin>\n"
-           "       sudo ./vbisp [options] read <patch.jlp> <out.bin>\n"
-           "       sudo ./vbisp [options] bench <patch.jlp> [kb]   (read kb KB (default 64) at 25k-200kHz, or at --clk only)\n"
-           "       sudo ./vbisp [options] cmdtest <patch.jlp> [n]   (n PROG frames (default 200) to 0x7D000, outside the map)\n"
-           "       ./vbisp apply <patch.jlp> <in.bin> <out.bin>   (no target, for tests)\n"
-           "       ./vbisp info <patch.jlp>\n"
+    printf("vbpi - write the VB6816D (BR25) flash through ISP from Raspberry Pi GPIO\n\n"
+           "usage: sudo ./vbpi [options] check <patch.jlp>\n"
+           "       sudo ./vbpi [options] write <patch.jlp>\n"
+           "       sudo ./vbpi [options] restore <patch.jlp> <backup.bin>\n"
+           "       sudo ./vbpi [options] read <patch.jlp> <out.bin>\n"
+           "       sudo ./vbpi [options] bench <patch.jlp> [kb]   (read kb KB (default 64) at 25k-200kHz, or at --clk only)\n"
+           "       sudo ./vbpi [options] cmdtest <patch.jlp> [n]   (n PROG frames (default 200) to 0x7D000, outside the map)\n"
+           "       ./vbpi apply <patch.jlp> <in.bin> <out.bin>   (no target, for tests)\n"
+           "       ./vbpi info <patch.jlp>\n"
            "options:\n"
            "  --dp <gpio>        D+ (ISP clock), default 17 (header pin 11)\n"
            "  --dm <gpio>        D- (ISP data), default 27 (pin 13)\n"
