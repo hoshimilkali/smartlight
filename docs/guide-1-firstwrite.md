@@ -39,7 +39,7 @@ Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に
 |---|---|---|
 | pi/、User/jlisp.c、User/jlisp.h | Raspberry Pi | 初回の書き込みの道具 vbpi のソース。Raspberry Pi の上で make して作る (1.2 節) |
 | vbpi-arm64、vbpi-armhf | Raspberry Pi | vbpi のビルド済みのもの (64 ビットの OS 用と 32 ビットの OS 用)。make できないときに使う (1.2 節) |
-| fw2.jlp | Raspberry Pi | 差分のファイル (購入時と更新後のファームウェアの差分。購入時のファームウェアの中身は入っていない) |
+| fw3.jlp | Raspberry Pi | 差分のファイル (購入時と更新後のファームウェアの差分。購入時のファームウェアの中身は入っていない) |
 
 ファイルは、GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、Raspberry Pi に置きます (置き場所は 1.2 節)。
 第 2 部で使う PC とファイルは、[第 2 部](guide-2-vbpc.md) の 2.2 節に書いてあります。
@@ -51,7 +51,7 @@ Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に
 **入力** (Raspberry Pi の端末。`$` は打たない):
 
 ```sh
-$ ./vbpi info fw2.jlp
+$ ./vbpi info fw3.jlp
 ```
 
 **表示** (画面に出る文字。数値は毎回、また個体ごとに違う):
@@ -114,7 +114,7 @@ GitHub のこのリポジトリから、次のファイルを Raspberry Pi の ~
 |---|---|
 | pi/ (フォルダの中のファイルすべて) | ~/vb6816d/pi/ |
 | User/jlisp.c、User/jlisp.h | ~/vb6816d/User/ |
-| fw2.jlp | ~/vb6816d/ |
+| fw3.jlp | ~/vb6816d/ |
 | vbpi-arm64 か vbpi-armhf (make できないときだけ。下を参照) | ~/vb6816d/ |
 
 pi と User は、~/vb6816d の下に同じ並びで置きます (pi の Makefile が ../User/jlisp.c を使うため)。
@@ -126,7 +126,7 @@ $ cd ~/vb6816d/pi
 $ make
 $ cp vbpi ..
 $ cd ..
-$ ./vbpi info fw2.jlp
+$ ./vbpi info fw3.jlp
 $ mkdir unit1
 ```
 
@@ -146,7 +146,7 @@ $ mv vbpi-arm64 vbpi
 $ chmod +x vbpi
 ```
 
-vbpi-armhf のときは、mv の行の vbpi-arm64 を vbpi-armhf にします。そのあと、上の `./vbpi info fw2.jlp` と `mkdir unit1` を実行します。
+vbpi-armhf のときは、mv の行の vbpi-arm64 を vbpi-armhf にします。そのあと、上の `./vbpi info fw3.jlp` と `mkdir unit1` を実行します。
 
 **表示** (info の結果。最初の行が出れば成功):
 
@@ -174,7 +174,7 @@ vbpi のコマンド (check、write など) を実行すると、次の表示が
 **入力**:
 
 ```sh
-$ sudo ./vbpi --backup-dir unit1 check fw2.jlp | tee unit1/check.log
+$ sudo ./vbpi --backup-dir unit1 check fw3.jlp | tee unit1/check.log
 ```
 
 実行したあとは、表示に合わせて次の順に操作します (1.3 節の表と同じ)。
@@ -232,7 +232,7 @@ Raspberry Pi の ~/vb6816d/unit1/backup.bin を、PC にもコピーしてくだ
 **入力**:
 
 ```sh
-$ sudo ./vbpi --backup-dir unit1 --dry-run write fw2.jlp | tee unit1/dry.log
+$ sudo ./vbpi --backup-dir unit1 --dry-run write fw3.jlp | tee unit1/dry.log
 ```
 
 **表示** (成功。途中の行は省略):
@@ -252,7 +252,7 @@ dry run: 17 sectors would be written
 **入力**:
 
 ```sh
-$ sudo ./vbpi --backup-dir unit1 write fw2.jlp | tee unit1/write.log
+$ sudo ./vbpi --backup-dir unit1 write fw3.jlp | tee unit1/write.log
 ```
 
 **表示** (成功。途中の行は省略):
@@ -290,7 +290,7 @@ reset sent; the app starts
 | `could not get two matching reads` | 読み出しの誤りが続いた | 線を短くし、もう一度実行する |
 | `protect bits set in SR1, stop` | Flash の保護が立っている | 何もしない。相談する |
 | `WARNING: unit1/backup.bin exists but is of another unit` | 別の個体と同じディレクトリを使った | 個体ごとに `--backup-dir` を分け、check からやり直す |
-| `STOPPED at 0x...` または `verify: N sectors differ` | 書き込みの途中で誤りが続いた | `sudo ./vbpi --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻してから (表示は [第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の手順 2 と同じ)、1.7 節をもう一度 |
+| `STOPPED at 0x...` または `verify: N sectors differ` | 書き込みの途中で誤りが続いた | `sudo ./vbpi --backup-dir unit1 restore fw3.jlp unit1/backup.bin` で戻してから (表示は [第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の手順 2 と同じ)、1.7 節をもう一度 |
 | Ctrl+C で止めたあと、本製品が起動しない | Raspberry Pi のピンが出力のまま | `pinctrl set 17 ip`、`pinctrl set 27 ip`、`pinctrl set 22 ip` のあと、電源を入れ直す |
 
 ---

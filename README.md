@@ -5,6 +5,8 @@
 - 初回は Raspberry Pi の GPIO から ISP (In-System Programming) で書きます (vbpi)
 - 書いたあとは、PC の USB から読み書きできます (vbpc、Windows 11)
 - 道具の名前は 2027/01/01 に変えました (旧名: vbpi は vbisp、vbpc は jlmon)。命令とオプションは同じです。vbpc が書く前に残す控えの名前は dump\vbpc_<時刻>.bin になりました (旧名 dump\jlmon_<時刻>.bin)
+- 差分のファイルは 2027/01/01 に fw2.jlp から fw3.jlp に替えました。PC に差したとき、常駐のモニタが LED を 1 回点滅させて、USB がつながったことを知らせます (ほかは fw2.jlp と同じ)。
+  fw2.jlp を書いた個体は、Raspberry Pi で `sudo ./vbpi --backup-dir unit1 restore fw3.jlp unit1/backup.bin` で購入時の状態に戻してから、第 1 部の write を fw3.jlp で行います (backup.bin は初回の書き込みで残したもの)
 - 追加の言葉 (「フェードイン」「フェードアウト」「点滅して」「明るくして」「暗くして」「リセットして」「キーボード有効」「キーボード無効」、日本語のみ) に反応し、USB の HID (Human Interface Device) キーボードとしても動きます
 
 **この改造は自己責任で行ってください。** 本製品が動かなくなっても、作者は責任を負いません。
@@ -25,15 +27,15 @@
 |---|---|---|
 | pi/、User/jlisp.c、User/jlisp.h | Raspberry Pi | 初回の書き込みの道具 vbpi のソース。Raspberry Pi の上で make する |
 | vbpi-arm64、vbpi-armhf | Raspberry Pi | vbpi のビルド済みのもの (64 ビットの OS 用と 32 ビットの OS 用、静的リンク)。make できないときに使う |
-| fw2.jlp | Raspberry Pi と PC | 差分のファイル (購入時と改造後のファームウェアの差分) |
+| fw3.jlp | Raspberry Pi と PC | 差分のファイル (購入時と改造後のファームウェアの差分) |
 | vbpc.exe | Windows 11 の PC | USB で読み書きする道具 (ビルド済み) |
 | tools/vbpc/ | | vbpc のソース (pi/patch.c、pi/sha256.c も使う) |
 | docs/ | | チュートリアルと画像 |
 
 **このリポジトリには、購入時のファームウェアは含まれていません。** 含まれるのは、自作のコード (ソース、ビルド済みの道具)、
-fw2.jlp の中の自作のプログラム (常駐のモニタ、ローダなど)、新しい言葉のデータ、変えるバイトの値と、それらを当てる位置の情報だけです。
+fw3.jlp の中の自作のプログラム (常駐のモニタ、ローダなど)、新しい言葉のデータ、変えるバイトの値と、それらを当てる位置の情報だけです。
 vbpi と vbpc は、利用者が自分の個体から読み出した購入時のファームウェアに、この差分を当てて書きます。
-fw2.jlp の中のプログラム (常駐のモニタ、ローダ、言葉の処理、HID キーボードなど) のソースは公開していません。
+fw3.jlp の中のプログラム (常駐のモニタ、ローダ、言葉の処理、HID キーボードなど) のソースは公開していません。
 
 ## vbpi のビルド
 

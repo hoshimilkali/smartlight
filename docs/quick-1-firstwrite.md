@@ -1,6 +1,6 @@
 # VB6816D の書き替え (簡略版) 第 1 部: Raspberry Pi で初回の書き込み
 
-ダイソーの「ボイスコントロールライト」(以下、本製品。マイコンは WANSON VB6816D) に、Raspberry Pi で改造したファームウェア (fw2.jlp) を書く手順の要点です。
+ダイソーの「ボイスコントロールライト」(以下、本製品。マイコンは WANSON VB6816D) に、Raspberry Pi で改造したファームウェア (fw3.jlp) を書く手順の要点です。
 この改造で USB によるファームウェアの修正が可能になり、追加の音声に反応するようになります。
 
 - 説明と表示の例、困ったときの表は [詳しい版の第 1 部](guide-1-firstwrite.md) にあります
@@ -14,7 +14,7 @@
 - 本製品
 - Raspberry Pi 4 以前 (Raspberry Pi 5 は不可) と Raspberry Pi OS
 - 1kΩ の抵抗を 2 本、スイッチ、USB-A メスの変換基板、短いジャンパ線 (30cm では読み出しに失敗した)
-- ファイル: pi/ と User/jlisp.c、User/jlisp.h (vbpi のソース)、fw2.jlp。make できないときはビルド済みの vbpi-arm64 (64 ビットの OS 用) か vbpi-armhf (32 ビットの OS 用)。
+- ファイル: pi/ と User/jlisp.c、User/jlisp.h (vbpi のソース)、fw3.jlp。make できないときはビルド済みの vbpi-arm64 (64 ビットの OS 用) か vbpi-armhf (32 ビットの OS 用)。
   GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、Raspberry Pi に置きます (置き場所は 2.2 節)
 
 注意:
@@ -59,14 +59,14 @@ GitHub のこのリポジトリから、次のファイルを Raspberry Pi に�
 |---|---|
 | pi/ (中のファイルすべて) | ~/vb6816d/pi/ |
 | User/jlisp.c、User/jlisp.h | ~/vb6816d/User/ |
-| fw2.jlp | ~/vb6816d/ |
+| fw3.jlp | ~/vb6816d/ |
 | vbpi-arm64 か vbpi-armhf (make できないときだけ) | ~/vb6816d/ |
 
 Raspberry Pi の端末で、次のように入力します。
 
 ```sh
 $ cd ~/vb6816d/pi && make && cp vbpi .. && cd ..
-$ ./vbpi info fw2.jlp
+$ ./vbpi info fw3.jlp
 $ mkdir unit1
 ```
 
@@ -88,9 +88,9 @@ $ mkdir unit1
 ### 2.4 確かめて書く
 
 ```sh
-$ sudo ./vbpi --backup-dir unit1 check fw2.jlp | tee unit1/check.log
-$ sudo ./vbpi --backup-dir unit1 --dry-run write fw2.jlp | tee unit1/dry.log
-$ sudo ./vbpi --backup-dir unit1 write fw2.jlp | tee unit1/write.log
+$ sudo ./vbpi --backup-dir unit1 check fw3.jlp | tee unit1/check.log
+$ sudo ./vbpi --backup-dir unit1 --dry-run write fw3.jlp | tee unit1/dry.log
+$ sudo ./vbpi --backup-dir unit1 write fw3.jlp | tee unit1/write.log
 ```
 
 | コマンド | 時間 | 成功の目印 |
@@ -101,7 +101,7 @@ $ sudo ./vbpi --backup-dir unit1 write fw2.jlp | tee unit1/write.log
 
 - 読み書きの間は `.` が増えていきます。`..., retry` の行は、通信の誤りをやり直しただけです。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがあります。`.` が増えていれば止まっていないので、中断せずに待ってください
 - `nothing written` が出たら、何も書いていません。[詳しい版の 1.9 節](guide-1-firstwrite.md#19-困ったとき) を見てください
-- write の途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。`STOPPED at` が出たら、`sudo ./vbpi --backup-dir unit1 restore fw2.jlp unit1/backup.bin` で戻します (表示は [第 2 部の 3.3 節](quick-2-vbpc.md#33-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の手順 2 と同じ)
+- write の途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。`STOPPED at` が出たら、`sudo ./vbpi --backup-dir unit1 restore fw3.jlp unit1/backup.bin` で戻します (表示は [第 2 部の 3.3 節](quick-2-vbpc.md#33-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の手順 2 と同じ)
 - check のあと、Raspberry Pi の ~/vb6816d/unit1/backup.bin を PC にもコピーしてください (第 2 部で使う)
 
 write のあと本製品は起動して全点灯します。「スマートライト」のあと「フェードアウト」「フェードイン」を認識すれば成功です。スイッチを切り、Raspberry Pi の線から外します。

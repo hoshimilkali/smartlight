@@ -10,19 +10,20 @@
 ### 3.1 用意するもの
 
 - Windows 11 の PC
-- ファイル: GitHub のこのリポジトリの vbpc.exe と fw2.jlp を、PC の C:\vb6816d に置きます
+- ファイル: GitHub のこのリポジトリの vbpc.exe と fw3.jlp を、PC の C:\vb6816d に置きます
 - 第 1 部でコピーした backup.bin を、C:\vb6816d\unit1\backup.bin に置きます
 
 ### 3.2 読み書き
 
 本製品を PC に差すと、モニタが**約 3 秒だけ** COM ポートになります。**先に vbpc を起動し、そのあと本製品を差す (差し直す)** 順にします。
+差した直後に LED が 1 回点滅すれば、モニタが動いて USB がつながっています。点滅しなければ、USB のつなぎ方を確かめてください。
 vbpc がポートを閉じると、10 秒後に本製品は普段どおり起動します。
 
 ```powershell
 PS C:\vb6816d> mkdir dump
 PS C:\vb6816d> Unblock-File .\vbpc.exe
 PS C:\vb6816d> .\vbpc.exe status
-PS C:\vb6816d> .\vbpc.exe register unit1\backup.bin fw2.jlp
+PS C:\vb6816d> .\vbpc.exe register unit1\backup.bin fw3.jlp
 PS C:\vb6816d> .\vbpc.exe read 0 0x80000 dump\unit1_a.bin
 PS C:\vb6816d> .\vbpc.exe flash --dry-run dump\unit1_a.bin
 PS C:\vb6816d> .\vbpc.exe flash dump\unit1_a.bin
@@ -65,8 +66,8 @@ PS C:\vb6816d> .\vbpc.exe flash --force unit1\backup.bin
 
 ```sh
 $ cd ~/vb6816d
-$ sudo ./vbpi --backup-dir unit1 --dry-run restore fw2.jlp unit1/backup.bin | tee unit1/restore_dry.log
-$ sudo ./vbpi --backup-dir unit1 restore fw2.jlp unit1/backup.bin | tee unit1/restore.log
+$ sudo ./vbpi --backup-dir unit1 --dry-run restore fw3.jlp unit1/backup.bin | tee unit1/restore_dry.log
+$ sudo ./vbpi --backup-dir unit1 restore fw3.jlp unit1/backup.bin | tee unit1/restore.log
 ```
 
 | コマンド | 成功の目印 |
