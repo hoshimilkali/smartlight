@@ -40,6 +40,7 @@ PS C:\vb6816d> .\jlmon.exe flash dump\unit1_a.bin
 - flash は違うセクタだけを書き、書く前の中身を dump\jlmon_<時刻>.bin に残します。戻すときは、そのファイルを flash します
 - register しておくと、新しい差分のファイルを `.\jlmon.exe patch [--dry-run] fw3.jlp` で書けます
 - 書いたファイルで動かなくなっても、モニタは毎回約 3 秒現れるので、先に jlmon を起動しておけば書き戻せます
+- 命令とオプションの一覧は `.\jlmon.exe --help` と [詳しい版の 2.9 節](guide-2-jlmon.md#29-命令とオプションの一覧) にあります
 
 ### 3.3 購入時の状態に戻す (jlmon の flash と vbisp の restore)
 
