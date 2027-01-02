@@ -71,7 +71,8 @@ static struct {
     int unlock;             // --unlock (flash と erase で守るセクタも書く。版 7 のモニタだけ、2027/01/02)
     int yes;                // --yes (CLONE、UNLOCK を打ったものとし、RETRY は自動でやり直し続ける。2027/01/02)
     int plain;              // --plain (flash、clone、verify: 平文の 512KB の像をエンクリプトしてから使う。2027/01/02)
-} g_opt = {"", NULL, 90, 0, 0, 0, 0, 0, BK_DEFAULT, F_AUTO, 0, 0, 0, NULL, 0, 0, 0};
+    int other_unit;         // --other-unit (patch: --orig の他のターゲットの購入時のファームウェアを使う。BTIF の確かめを飛ばす。2027/01/02)
+} g_opt = {"", NULL, 90, 0, 0, 0, 0, 0, BK_DEFAULT, F_AUTO, 0, 0, 0, NULL, 0, 0, 0, 0};
 
 static struct mon_info g_mi;
 static int g_patching;                  // patch の途中 (flash_cur の案内で --force を勧めないため。patch は --force を断る)
@@ -119,6 +120,8 @@ static void usage(void) {
         "  --force           保護セクタがファイルと異なっても続行します (そのセクタは書き込みません)\n"
         "  --reset           終了時にターゲットをリセットします\n"
         "  --orig <ファイル> patch: dump\\orig\\<BTIF>.bin の代わりに、この購入時のファームウェアを使います\n"
+        "  --other-unit      patch: --orig のファイルが他のターゲットの購入時のファームウェアでも使います (BTIF の確認を省きます。\n"
+        "                    VM と BTIF はこのターゲットの値を残します。--orig と一緒に指定します)\n"
         "  --copy-btif       clone: イメージの BTIF (0x7EF00-0x7FEFF) も書き込みます (ターゲットの BTIF がイメージのものになります)\n"
         "  --unlock          flash、erase: 保護セクタも書き込みます (モニタのバージョン 7 以上。\n"
         "                    UNLOCK と入力すると続行します。保護セクタはほかのセクタのあとに書き込みます)\n"
@@ -169,6 +172,8 @@ static void usage(void) {
         "  --force           go on when a protected sector differs from the file (it is still not written)\n"
         "  --reset           reset the target at the end\n"
         "  --orig <file>     patch: use this original firmware instead of dump\\orig\\<BTIF>.bin\n"
+        "  --other-unit      patch: also use the --orig file when it is the original firmware of another unit\n"
+        "                    (skip the BTIF check; the VM and BTIF are kept from this unit; needs --orig)\n"
         "  --copy-btif       clone: also write BTIF (0x7EF00-0x7FEFF) from the image (the unit gets the image's BTIF)\n"
         "  --unlock          flash, erase: also write the protected sectors (monitor version 7 or later;\n"
         "                    type UNLOCK to go on; they are written after the others)\n"
@@ -760,15 +765,35 @@ static int patch_build(const char *orig_path) {
         find_orig(id, path, sizeof(path));      // 無ければ登録の名前が入り、次の load_512k で止まる
         orig_path = path;
     }
-    printf(TR("[INFO] original firmware of this unit: %s\n", "[INFO] このターゲットの購入時のファームウェア: %s\n"), orig_path);
+    // --other-unit のときは、別の台のファイルなので「このターゲットの」と書かない
+    if (g_opt.other_unit) {
+        printf(TR("[INFO] original firmware to use (of another unit): %s\n", "[INFO] 使う購入時のファームウェア (他のターゲット): %s\n"), orig_path);
+    } else {
+        printf(TR("[INFO] original firmware of this unit: %s\n", "[INFO] このターゲットの購入時のファームウェア: %s\n"), orig_path);
+    }
     if (!load_512k(orig_path, g_orig)) {
         print_unit();
         printf(TR("[ERROR] no original firmware for this unit (register its vbpi origin_<BTIF>.bin, or copy it to the backup directory); nothing written\n", "[ERROR] このターゲットの購入時のファームウェアがありません (vbpi の origin_<BTIF>.bin を register するか、バックアップ用ディレクトリにコピーしてください)。何も書き込んでいません\n"));
         return 0;
     }
-    if (memcmp(g_orig + 0x7EF00, g_cur + 0x7EF00, 10) != 0) {
+    // --other-unit (2027/01/02): 他のターゲットの購入時のファームウェアを使う。個体ごとに違うのは VM の 3 バイトと BTIF だけで、
+    // どちらも差分ファイルの除外範囲にある。除外範囲の外は次の patch_check_orig で SHA-256 を確かめ、除外範囲は
+    // 下でターゲットのいまの値にするので、書く中身はそのターゲット自身の購入時のファームウェアを使ったときと同じになる
+    if (g_opt.other_unit && memcmp(g_orig + 0x7EF00, g_cur + 0x7EF00, 10) != 0) {
+        char oid[24], cid[24];
+
+        bk_id(g_orig + 0x7EF00, oid);
+        bk_id(g_cur + 0x7EF00, cid);
+        printf(TR("[WARN] --other-unit: using the original firmware of another unit (BTIF %s) for this unit (BTIF %s); "
+                  "the VM and BTIF are kept from this unit\n",
+                  "[WARN] --other-unit: 他のターゲット (BTIF %s) の購入時のファームウェアを、このターゲット (BTIF %s) に使います。"
+                  "VM と BTIF はこのターゲットの値を残します\n"), oid, cid);
+    } else if (memcmp(g_orig + 0x7EF00, g_cur + 0x7EF00, 10) != 0) {
         print_unit();
         printf(TR("[ERROR] %s is of another unit (BTIF differs); nothing written\n", "[ERROR] %s はほかのターゲットのものです (BTIF が一致しません)。何も書き込んでいません\n"), orig_path);
+        if (g_opt.orig != NULL) {
+            printf(TR("[INFO] to use the original firmware of another unit on purpose, add --other-unit\n", "[INFO] 他のターゲットの購入時のファームウェアを承知のうえで使うときは、--other-unit を付けてください\n"));
+        }
         return 0;
     }
     if (!patch_check_orig(&g_patch, g_orig)) {
@@ -1388,6 +1413,8 @@ int main(int argc, char **argv) {
             g_opt.yes = 1;
         } else if (strcmp(a, "--plain") == 0) {
             g_opt.plain = 1;
+        } else if (strcmp(a, "--other-unit") == 0) {
+            g_opt.other_unit = 1;
         } else if (strcmp(a, "--orig") == 0 && more) {
             g_opt.orig = argv[++i];
         } else if (strcmp(a, "--help") == 0 || strcmp(a, "-h") == 0) {
@@ -1411,6 +1438,11 @@ int main(int argc, char **argv) {
     }
     if (g_opt.unlock && g_opt.force) {
         fprintf(stderr, TR("[ERROR] --unlock and --force cannot be used together\n", "[ERROR] --unlock と --force は同時に使えません\n"));
+        return 1;
+    }
+    // --other-unit は patch で --orig と一緒のときだけ (BTIF の確かめを飛ばすのは、ファイルを明示したときに限る)
+    if (g_opt.other_unit && (strcmp(cmd, "patch") != 0 || g_opt.orig == NULL)) {
+        fprintf(stderr, TR("[ERROR] --other-unit is only for patch, together with --orig <file>\n", "[ERROR] --other-unit は patch で --orig <ファイル> と一緒にだけ使えます\n"));
         return 1;
     }
     if (g_copy_btif && strcmp(cmd, "clone") != 0) {
