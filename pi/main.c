@@ -475,6 +475,9 @@ static int save_backup(const uint8_t *img) {
     return 1;
 }
 
+// いま作った origin ファイルの名前 (2027/01/02)。cmd_write の終わりに、PC へ写すよう知らせる。作らなかったときは空
+static char g_orig_new[512];
+
 // 購入時のファームウェアの控え <backup-dir>/origin_<BTIF>.bin (2027/01/02、前は backup.bin)。
 // check と write で、読んだ 512KB が元の像の SHA-256 と一致したあとに呼ぶ。無ければ作り、あれば上書きしない。
 // 作れなければ 0 を返す (書く処理には進まない)。あって中身が違う (VM は使ううちに変わる) ときは知らせて 1 を返す
@@ -486,8 +489,10 @@ static int save_orig_backup(const uint8_t *img) {
         printf("%s\n", bk_msg);
         return 0;
     }
-    if (r == BK_NEW) printf(TR("original firmware saved to %s (written, synced and read back)\n", "購入時のファームウェアを %s に保存しました (書き込み、同期、読み直しを確認済み)\n"), path);
-    else if (r == BK_SAME) printf(TR("%s exists and is the same as this unit's original firmware; kept\n", "%s はすでにあり、このターゲットの購入時のファームウェアと同じ内容です。そのまま残します\n"), path);
+    if (r == BK_NEW) {
+        printf(TR("original firmware saved to %s (written, synced and read back)\n", "購入時のファームウェアを %s に保存しました (書き込み、同期、読み直しを確認済み)\n"), path);
+        snprintf(g_orig_new, sizeof g_orig_new, "%s", path);
+    } else if (r == BK_SAME) printf(TR("%s exists and is the same as this unit's original firmware; kept\n", "%s はすでにあり、このターゲットの購入時のファームウェアと同じ内容です。そのまま残します\n"), path);
     else printf(TR("WARNING: %s exists but differs from what was read now (the VM changes in use, or another unit has the same BTIF); kept as is\n", "WARNING: %s はすでにありますが、いま読み出した内容と異なります (使用中に VM が変わったか、同じ BTIF の別のターゲットです)。そのまま残します\n"), path);
     return 1;
 }
@@ -695,6 +700,14 @@ static int cmd_write(const patch_t *p, int do_write) {
     session_end(ok);
     summary(t0);
 out:
+    // origin ファイルを作ったときは、成功でも失敗でも最後の行で知らせる (途中の行は流れて見落としやすいため)。
+    // このファイルは書き込みのあとでは作り直せず、PC の vbpc の patch と、購入時の状態に戻す clone で使う
+    if (g_orig_new[0]) {
+        printf(TR("IMPORTANT: %s is the only backup of this unit's original firmware and cannot be made again after writing. "
+                  "vbpc on the PC needs it later (patch, and clone to go back to the original), so copy it to the PC and keep it\n",
+                  "重要: %s は、このターゲットの購入時のファームウェアの唯一のバックアップで、書き込みのあとでは作り直せません。"
+                  "あとで PC の vbpc (patch と、購入時の状態に戻す clone) で使うので、PC にコピーして保存しておいてください\n"), g_orig_new);
+    }
     free(img);
     free(nw);
     return ok;
