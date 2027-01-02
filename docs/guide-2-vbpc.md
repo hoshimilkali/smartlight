@@ -449,3 +449,7 @@ PS C:\vb6816d> .\vbpc.exe flash --plain plain.bin
 #### plain.bin の位置と、CPU から見たアドレス
 
 plain.bin ファイルの先頭は Flash の 0x00000 です。Flash の 0x01100 以降は、CPU からは次のアドレスに見えます。CPU のアドレス = Flash のアドレス - 0x1100 + 0x1E00000。Flash の 0x01100 より前は CPU のアドレスには対応しません。
+
+---
+
+[README に戻る](../README.md)
