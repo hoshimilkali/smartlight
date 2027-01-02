@@ -1133,8 +1133,8 @@ static void usage(void) {
            "        sudo ./vbpi [オプション] clone <イメージ.bin>   (使えるオプション: --dry-run、--copy-btif、--all、--yes)\n"
            "                          (512KB のイメージを全体に書き込みます。ヘッダ、VM、key_mac も書き込みます。組み込みの全セクタ用ローダを使用。\n"
            "                          --copy-btif を指定しなければターゲットの BTIF を保持します。CLONE と入力すると続行。--yes なら入力は不要)\n"
-           "        sudo ./vbpi [オプション] id <差分.jlp>   (ターゲットの BTIF (0x7EF00 の 10 バイト) を表示します。512KB は読み出しません)\n"
-           "        sudo ./vbpi [オプション] bench <差分.jlp> [kb]   (kb KB (既定 64) を 25k-200kHz で読み出します。--clk を指定するとそのクロックだけ)\n"
+           "        sudo ./vbpi [オプション] id [差分.jlp]   (ターゲットの BTIF (0x7EF00 の 10 バイト) を表示します。512KB は読み出しません。差分ファイルは省略可)\n"
+           "        sudo ./vbpi [オプション] bench [差分.jlp] [kb]   (kb KB (既定 64) を 25k-200kHz で読み出します。--clk を指定するとそのクロックだけ。差分ファイルは省略可)\n"
            "        sudo ./vbpi [オプション] cmdtest <差分.jlp> [n]   (テーブル外の 0x7D000 へ PROG のフレームを n 個 (既定 200) 送ります)\n"
            "        ./vbpi apply <差分.jlp> <入力.bin> <出力.bin>   (ターゲットは不要、試験用)\n"
            "        ./vbpi info <差分.jlp>\n"
@@ -1167,8 +1167,8 @@ static void usage(void) {
            "       sudo ./vbpi [options] clone <image.bin>   (options here: --dry-run, --copy-btif, --all, --yes)\n"
            "                          (write a whole 512KB image, header, VM and key_mac included, with the built-in\n"
            "                          all-sector loader; the unit keeps its BTIF unless --copy-btif; type CLONE to go on, or --yes)\n"
-           "       sudo ./vbpi [options] id <patch.jlp>   (show the unit's BTIF (0x7EF00, 10 bytes); reads no 512KB)\n"
-           "       sudo ./vbpi [options] bench <patch.jlp> [kb]   (read kb KB (default 64) at 25k-200kHz, or at --clk only)\n"
+           "       sudo ./vbpi [options] id [patch.jlp]   (show the unit's BTIF (0x7EF00, 10 bytes); reads no 512KB; the patch file is optional)\n"
+           "       sudo ./vbpi [options] bench [patch.jlp] [kb]   (read kb KB (default 64) at 25k-200kHz, or at --clk only; the patch file is optional)\n"
            "       sudo ./vbpi [options] cmdtest <patch.jlp> [n]   (n PROG frames (default 200) to 0x7D000, outside the map)\n"
            "       ./vbpi apply <patch.jlp> <in.bin> <out.bin>   (no target, for tests)\n"
            "       ./vbpi info <patch.jlp>\n"
@@ -1305,13 +1305,27 @@ int main(int argc, char **argv) {
         printf(TR("symbol length out of range (ts >= 2, tl >= 2 ts + 2, tl <= 200 us)\n", "シンボルの長さが範囲外です (ts >= 2、tl >= 2 ts + 2、tl <= 200 us)\n"));
         return 2;
     }
-    if (i >= argc) {
-        usage();
-        return 2;
-    }
     // clone の --all、--copy-btif、--yes は clone だけ (ほかの命令で書く範囲を変えないため)
     if ((g_o.all || g_o.copy_btif || g_o.yes) && strcmp(cmd, "clone") != 0) {
         printf(TR("--all, --copy-btif and --yes are only for clone\n", "--all、--copy-btif、--yes は clone でのみ使えます\n"));
+        return 2;
+    }
+    // 読むだけの命令の .jlp を省く (2027/01/02): id と bench は、.jlp を渡さなければ組み込みの読み出し専用のローダを使う。
+    // session_start が .jlp から使うのはローダと表 (MAP) だけなので、id と bench の動きは .jlp のときと同じ。
+    // bench の引数が 1 つで数なら kb とみなす (bench <kb>)。数でなければ今までどおり .jlp (bench <差分.jlp>)
+    if ((strcmp(cmd, "id") == 0 && argc - i == 0) ||
+        (strcmp(cmd, "bench") == 0 && (argc - i == 0 || (argc - i == 1 && num(argv[i], &kb))))) {
+        if (strcmp(cmd, "bench") == 0 && argc - i == 1 && (kb < 1 || kb > 512)) {
+            usage();
+            return 2;
+        }
+        builtin_loader(p, 0);
+        ok = strcmp(cmd, "id") == 0 ? cmd_id(p) : cmd_bench(p, argc - i == 1 ? kb : 64);
+        free(p);
+        return ok ? 0 : 1;
+    }
+    if (i >= argc) {
+        usage();
         return 2;
     }
     // .jlp を使わない命令 (2027/01/02): read <out.bin> は読み出し専用の、clone <image.bin> は全セクタ用の組み込みのローダ
