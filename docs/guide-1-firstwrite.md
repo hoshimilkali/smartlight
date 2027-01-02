@@ -51,7 +51,7 @@ Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に
 **入力** (Raspberry Pi の端末。`$` は打たない):
 
 ```sh
-$ ./vbpi info b1_fw7.jlp
+$ sudo VB_LANG=ja ./vbpi info b1_fw7.jlp
 ```
 
 **表示** (画面に出る文字。数値は毎回、またターゲットごとに違う):
@@ -62,8 +62,8 @@ $ ./vbpi info b1_fw7.jlp
 
 **操作** (本製品やスイッチを手で扱う作業) は、太字の「操作」で示します。
 
-表示の例は日本語の環境のものです。vbpi は、環境変数 LC_ALL、LC_MESSAGES、LANG のうち最初に設定されているものが日本語 (ja で始まり UTF-8) なら日本語で、それ以外では英語で表示します。
-英語で表示されるときに日本語にするには `sudo VB_LANG=ja ./vbpi ...`、日本語の環境で英語にするには `sudo VB_LANG=en ./vbpi ...` とします。
+vbpi の入力例は、すべて `sudo VB_LANG=ja ./vbpi` で始めます。sudo は root 権限で実行するため (info と apply には要りませんが、同じ形にそろえています)、VB_LANG=ja は環境によらず日本語で表示するためです。
+VB_LANG を付けないと、vbpi は環境変数 LC_ALL、LC_MESSAGES、LANG のうち最初に設定されているものが日本語 (ja で始まり UTF-8) なら日本語で、それ以外では英語で表示します。英語で表示するには `sudo VB_LANG=en ./vbpi ...` とします。
 
 ### 0.3 先に知っておくこと
 
@@ -131,7 +131,7 @@ $ cd ~/vb6816d/pi
 $ make
 $ cp vbpi ..
 $ cd ..
-$ ./vbpi info b1_fw7.jlp
+$ sudo VB_LANG=ja ./vbpi info b1_fw7.jlp
 ```
 
 **表示** (make の結果。警告や error の行が出なければ成功):
@@ -150,7 +150,7 @@ $ mv vbpi-arm64 vbpi
 $ chmod +x vbpi
 ```
 
-vbpi-armhf のときは、mv の行の vbpi-arm64 を vbpi-armhf にします。そのあと、上の `./vbpi info b1_fw7.jlp` を実行します。
+vbpi-armhf のときは、mv の行の vbpi-arm64 を vbpi-armhf にします。そのあと、上の `sudo VB_LANG=ja ./vbpi info b1_fw7.jlp` を実行します。
 
 **表示** (info の結果。最初の行が出れば成功。info の表示は英語だけです):
 
@@ -185,7 +185,7 @@ vbpi のコマンド (check、write など) を実行すると、次の表示が
 **入力**:
 
 ```sh
-$ sudo ./vbpi check b1_fw7.jlp | tee check.log
+$ sudo VB_LANG=ja ./vbpi check b1_fw7.jlp | tee check.log
 ```
 
 実行したあとは、表示に合わせて次の順に操作します (1.3 節の表と同じ)。
@@ -256,7 +256,7 @@ Raspberry Pi の `~/vb6816d/backup/origin_<BTIF>.bin` を、PC にもコピー�
 **入力**:
 
 ```sh
-$ sudo ./vbpi --dry-run write b1_fw7.jlp | tee dry.log
+$ sudo VB_LANG=ja ./vbpi --dry-run write b1_fw7.jlp | tee dry.log
 ```
 
 **表示** (成功。前半の行は省略):
@@ -282,7 +282,7 @@ backup/origin_0123456789abcdef0123.bin はすでにあり、このターゲッ�
 **入力**:
 
 ```sh
-$ sudo ./vbpi write b1_fw7.jlp | tee write.log
+$ sudo VB_LANG=ja ./vbpi write b1_fw7.jlp | tee write.log
 ```
 
 **表示** (成功。前半の行は省略):
@@ -316,7 +316,7 @@ $ sudo ./vbpi write b1_fw7.jlp | tee write.log
 | `Permission denied` | 実行の許可が無い (ビルド済みのものをコピーしたとき) | `chmod +x vbpi` |
 | make で `fatal error: ../User/jlisp.h: No such file or directory` | User が pi と同じ並びに無い | ~/vb6816d の下に pi と User を並べてコピーする |
 | `cannot execute binary file: Exec format error` | ビルド済みの vbpi が OS (32 ビットか 64 ビットか) に合わない | 1.2 節のとおり make で作る。または `uname -m` に合うビルド済みのものを使う |
-| ヘルプのあとに `本製品につなぐコマンド (info と apply 以外) には root 権限が必要です` | sudo を付けていない | `sudo ./vbpi ...` |
+| ヘルプのあとに `本製品につなぐコマンド (info と apply 以外) には root 権限が必要です` | sudo を付けていない | `sudo VB_LANG=ja ./vbpi ...` |
 | 表示が英語になる | 環境が日本語でない (LC_ALL=C など) | `sudo VB_LANG=ja ./vbpi ...` とする |
 | `バックアップ用ディレクトリ backup を作成できません` | ~/vb6816d に書き込めない、または同じ名前のファイルがある (何も書いていない) | ~/vb6816d で実行する。`--backup-dir` で別の場所にする |
 | `D+ か D- が LOW のままです (プルアップと配線を確認してください)` | 抵抗が GPIO22 につながっていない | 1.1 節の配線を確かめる |
@@ -326,12 +326,12 @@ $ sudo ./vbpi write b1_fw7.jlp | tee write.log
 | `2 回続けて一致する読み出しができませんでした` | 読み出しの誤りが続いた | 線を短くし、もう一度実行する |
 | `SR1 に保護ビットが設定されているため中止します` | Flash の保護が立っている | 何もしない。相談する |
 | `WARNING: backup/origin_... はすでにありますが、いま読み出した内容と異なります` | 同じ BTIF の別のターゲットか、使用中に設定の保存領域が変わった | origin ファイルはそのまま残る。別のターゲットなら、そのターゲット用に `--backup-dir` を分ける |
-| `STOPPED: 0x... で停止しました` または `照合: N セクタが異なります` | 書き込みの途中で誤りが続いた | `sudo ./vbpi restore b1_fw7.jlp backup/origin_<BTIF>.bin` で購入時の状態に戻してから、1.7 節をもう一度 |
+| `STOPPED: 0x... で停止しました` または `照合: N セクタが異なります` | 書き込みの途中で誤りが続いた | `sudo VB_LANG=ja ./vbpi restore b1_fw7.jlp backup/origin_<BTIF>.bin` で購入時の状態に戻してから、1.7 節をもう一度 |
 | Ctrl+C で止めたあと、本製品が起動しない | Raspberry Pi のピンが出力のまま | `pinctrl set 17 ip`、`pinctrl set 27 ip`、`pinctrl set 22 ip` のあと、電源を入れ直す |
 
 ### 1.10 コマンドとオプションの一覧
 
-`./vbpi` を引数なしで実行すると、コマンドとオプションの一覧が表示されます。本製品につなぐコマンドは `sudo` を付けて実行し、1.3 節の順で電源を入れます (info と apply は本製品につながない)。
+`sudo VB_LANG=ja ./vbpi` を引数なしで実行すると、コマンドとオプションの一覧が表示されます。本製品につなぐコマンドは 1.3 節の順で電源を入れます (info と apply は本製品につながない)。
 
 **コマンド**
 
@@ -351,7 +351,7 @@ $ sudo ./vbpi write b1_fw7.jlp | tee write.log
 
 check、write、restore、clone は、読み出した 512KB を `backup/backup_<BTIF>_<連番>.bin` に残します (1.2 節)。
 
-**オプション** (コマンドの前に付ける。例: `sudo ./vbpi --dry-run write b1_fw7.jlp`)
+**オプション** (コマンドの前に付ける。例: `sudo VB_LANG=ja ./vbpi --dry-run write b1_fw7.jlp`)
 
 | オプション | 内容 | 既定 |
 |---|---|---|

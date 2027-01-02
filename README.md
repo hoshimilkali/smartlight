@@ -99,7 +99,7 @@ encrypt は、8 つのイメージで decrypt してから encrypt して元の�
 **前のバージョン (fw2.jlp、fw3.jlp、fw4.jlp) を書いたターゲットを b1_fw7.jlp にする手順** (Raspberry Pi で行います。配線と電源の操作は [第 1 部](docs/guide-1-firstwrite.md) と同じ):
 
 1. 新しい vbpi と b1_fw7.jlp を ~/vb6816d に置きます ([第 1 部の 1.2 節](docs/guide-1-firstwrite.md#12-raspberry-pi-にファイルを置く))
-2. BTIF (Flash の 0x7EF00 からの 10 バイト。ターゲットごとに違う) を調べます。`sudo ./vbpi id b1_fw7.jlp` の `BTIF (0x7EF00、10 バイト): ...` の 20 けたです (512KB は読まないので早く終わります)
+2. BTIF (Flash の 0x7EF00 からの 10 バイト。ターゲットごとに違う) を調べます。`sudo VB_LANG=ja ./vbpi id b1_fw7.jlp` の `BTIF (0x7EF00、10 バイト): ...` の 20 けたです (512KB は読まないので早く終わります)
 3. 前のバージョンの初回の書き込みで作った backup.bin (購入時のファームウェア) の名前を変えます
 
    ```sh
@@ -111,9 +111,9 @@ encrypt は、8 つのイメージで decrypt してから encrypt して元の�
 4. 購入時のファームウェアに b1_fw7.jlp を当てたイメージを作り、clone で全体に書きます
 
    ```sh
-   $ ./vbpi apply b1_fw7.jlp backup/origin_0123456789abcdef0123.bin new_fw7.bin
-   $ sudo ./vbpi --dry-run clone new_fw7.bin
-   $ sudo ./vbpi clone new_fw7.bin
+   $ sudo VB_LANG=ja ./vbpi apply b1_fw7.jlp backup/origin_0123456789abcdef0123.bin new_fw7.bin
+   $ sudo VB_LANG=ja ./vbpi --dry-run clone new_fw7.bin
+   $ sudo VB_LANG=ja ./vbpi clone new_fw7.bin
    ```
 
    apply で `17 セクタに差分を適用しました。新しい SHA-256 が一致` と出れば、backup.bin は購入時のファームウェアです。

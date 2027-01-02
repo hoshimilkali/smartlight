@@ -340,8 +340,8 @@ PS C:\vb6816d> .\vbpc.exe clone backup\origin_0123456789abcdef0123.bin
 
 ```sh
 $ cd ~/vb6816d
-$ sudo ./vbpi --dry-run clone backup/origin_0123456789abcdef0123.bin
-$ sudo ./vbpi clone backup/origin_0123456789abcdef0123.bin
+$ sudo VB_LANG=ja ./vbpi --dry-run clone backup/origin_0123456789abcdef0123.bin
+$ sudo VB_LANG=ja ./vbpi clone backup/origin_0123456789abcdef0123.bin
 ```
 
 - clone は CLONE の入力を求めます (`--yes` で省ける)。 BTIF はターゲットのいまの値を残します

@@ -23,7 +23,7 @@
 - 作業中に作られる `backup/origin_<BTIF>.bin` (購入時のファームウェア) は、購入時の状態に戻すときと、第 2 部で差分ファイルを書くときに必要です。書き込みのあとでは作り直せないので、PC にもコピーして残してください
 - 差分ファイル (b1_fw7.jlp) は、作者が購入した本製品 (3 つ。どれも同じファームウェア) の購入時のファームウェアに合わせて作っています。製品のファームウェアのバージョンアップなどで、購入時のファームウェアがこれと違うときは、vbpi の check が `ターゲットは期待する購入時のファームウェアではありません` と `何も書き込んでいません` を出して止まります。そのときは、この差分ファイルは使えません
 - 書き込みのあと、本製品は電源を入れるたびに約 3 秒、常駐のモニタが PC からの接続を待ってから起動するようになります
-- vbpi の表示は、日本語の環境 (ja_JP.UTF-8) では日本語、それ以外では英語です。`sudo VB_LANG=ja ./vbpi ...` で日本語、`VB_LANG=en` で英語にできます
+- vbpi の入力例は、すべて `sudo VB_LANG=ja ./vbpi` で始めます (root 権限と日本語の表示のため。info と apply には sudo は要りませんが、同じ形にそろえています)。英語で表示するには `VB_LANG=en` にします
 
 ## 1. 本製品の改造
 
@@ -69,7 +69,7 @@ Raspberry Pi の端末で、次のように入力します。
 
 ```sh
 $ cd ~/vb6816d/pi && make && cp vbpi .. && cd ..
-$ ./vbpi info b1_fw7.jlp
+$ sudo VB_LANG=ja ./vbpi info b1_fw7.jlp
 ```
 
 - info の最初の行が `loader 2244 bytes, chipkey 7DF1, ... 17 sectors` なら正しく動いています (info の表示は英語だけです)
@@ -89,9 +89,9 @@ $ ./vbpi info b1_fw7.jlp
 ### 2.4 確かめて書く
 
 ```sh
-$ sudo ./vbpi check b1_fw7.jlp | tee check.log
-$ sudo ./vbpi --dry-run write b1_fw7.jlp | tee dry.log
-$ sudo ./vbpi write b1_fw7.jlp | tee write.log
+$ sudo VB_LANG=ja ./vbpi check b1_fw7.jlp | tee check.log
+$ sudo VB_LANG=ja ./vbpi --dry-run write b1_fw7.jlp | tee dry.log
+$ sudo VB_LANG=ja ./vbpi write b1_fw7.jlp | tee write.log
 ```
 
 | コマンド | 時間 | 成功の目印 |
@@ -102,7 +102,7 @@ $ sudo ./vbpi write b1_fw7.jlp | tee write.log
 
 - 読み書きの間は `.` が増えていきます。`..., 再試行します` の行は、通信の誤りをやり直しただけです。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがあります。`.` が増えていれば止まっていないので、中断せずに待ってください
 - `何も書き込んでいません` が出たら、何も書いていません。[詳しい版の 1.9 節](guide-1-firstwrite.md#19-困ったとき) を見てください
-- write の途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。`STOPPED:` が出たら、`sudo ./vbpi restore b1_fw7.jlp backup/origin_<BTIF>.bin` で購入時の状態に戻してから、write をやり直します
+- write の途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。`STOPPED:` が出たら、`sudo VB_LANG=ja ./vbpi restore b1_fw7.jlp backup/origin_<BTIF>.bin` で購入時の状態に戻してから、write をやり直します
 - check のあと、Raspberry Pi の `~/vb6816d/backup/origin_<BTIF>.bin` を PC にもコピーしてください (第 2 部で使う)。 BTIF はファイルの名前に入っているので、ターゲットが複数あっても同じ backup に置けます
 
 write のあと本製品は起動して全点灯します。「スマートライト」のあと「フェードアウト」「フェードイン」を認識すれば成功です。スイッチを切り、Raspberry Pi の線から外します。

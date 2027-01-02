@@ -60,5 +60,5 @@ PS C:\vb6816d> .\vbpc.exe clone backup\origin_0123456789abcdef0123.bin
 - 0123456789abcdef0123 は、そのターゲットの BTIF に置き換えます。**別のターゲットの origin ファイルは書かないでください**
 - 途中で本製品を抜いたり、Ctrl+C で止めたりしないでください。失敗したときは `RETRY` と入力してやり直します
 - 戻したあとは、追加の音声、COM ポート、キーボードの機能が無くなります (vbpc も使えなくなる)。もう一度改造するときは、第 1 部の check から行います
-- vbpc で接続できないとき (モニタが動かないとき) は、Raspberry Pi で `sudo ./vbpi clone backup/origin_<BTIF>.bin` を実行します ([詳しい版の 2.8 節](guide-2-vbpc.md#28-困ったとき))
+- vbpc で接続できないとき (モニタが動かないとき) は、Raspberry Pi で `sudo VB_LANG=ja ./vbpi clone backup/origin_<BTIF>.bin` を実行します ([詳しい版の 2.8 節](guide-2-vbpc.md#28-困ったとき))
 - 表示の例は [詳しい版の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-clone) にあります
