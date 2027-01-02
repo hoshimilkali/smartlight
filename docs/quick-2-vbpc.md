@@ -12,7 +12,7 @@
 
 - Windows 11 の PC
 - ファイル: GitHub のこのリポジトリの vbpc.exe と b1_fw7.jlp を、PC の C:\vb6816d に置きます
-- 第 1 部でコピーした origin_<BTIF>.bin を、C:\vb6816d\backup\ に置きます
+- 第 1 部でコピーした `origin_<BTIF>.bin` を、C:\vb6816d\backup\ に置きます
 
 ### 3.2 読み書き
 
@@ -38,14 +38,14 @@ PS C:\vb6816d> .\vbpc.exe flash a.bin
 | flash | `書き込み完了` (違いが無ければ `書き込むものはありません`) |
 
 - 2 回目以降のコマンドは、前のコマンドの 10 秒あとに本製品が起動してから差し直してください
-- flash は違うセクタだけを書き、書く前の 512KB を backup\backup_<BTIF>_<連番>.bin に残します (前のバックアップと同じ内容なら作らない)。戻すときは、そのファイルを flash します
-- 新しい差分ファイルが公開されたら、`.\vbpc.exe patch --dry-run <差分.jlp>` のあと `.\vbpc.exe patch <差分.jlp>` で書けます (backup\origin_<BTIF>.bin を使う)
+- flash は違うセクタだけを書き、書く前の 512KB を `backup\backup_<BTIF>_<連番>.bin` に残します (前のバックアップと同じ内容なら作らない)。戻すときは、そのファイルを flash します
+- 新しい差分ファイルが公開されたら、`.\vbpc.exe patch --dry-run <差分.jlp>` のあと `.\vbpc.exe patch <差分.jlp>` で書けます (`backup\origin_<BTIF>.bin` を使う)
 - 書いたファイルで動かなくなっても、モニタは毎回約 3 秒現れるので、先に vbpc を起動しておけば書き戻せます
 - コマンドとオプションの一覧は `.\vbpc.exe --help` と [詳しい版の 2.9 節](guide-2-vbpc.md#29-コマンドとオプションの一覧) にあります
 
 ### 3.3 購入時の状態に戻す (clone)
 
-第 1 部で作った origin_<BTIF>.bin を、Flash の全体に書き込みます。第 1 部と第 2 部で書いた部分も、常駐のモニタも、すべて購入時の中身に戻ります。
+第 1 部で作った `origin_<BTIF>.bin` を、Flash の全体に書き込みます。第 1 部と第 2 部で書いた部分も、常駐のモニタも、すべて購入時の中身に戻ります。
 
 ```powershell
 PS C:\vb6816d> .\vbpc.exe clone --dry-run backup\origin_0123456789abcdef0123.bin
