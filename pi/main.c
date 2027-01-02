@@ -1122,6 +1122,15 @@ static void cmd_info(const patch_t *p) {
     }
 }
 
+// root でないときは、本製品につなぐ命令に root 権限が要ることをヘルプの最後に知らせる (2027/01/02)。
+// sudo を付け忘れてヘルプが出たとき、原因が分かるように
+static void usage_root(void) {
+    if (geteuid() != 0) {
+        printf(TR("\nCommands that connect to the target (all but info and apply) need root: run them with sudo (sudo ./vbpi ...)\n",
+                  "\n本製品につなぐコマンド (info と apply 以外) には root 権限が必要です。sudo を付けて実行してください (sudo ./vbpi ...)\n"));
+    }
+}
+
 static void usage(void) {
     if (g_ja) {
         printf("vbpi - Raspberry Pi の GPIO から ISP で VB6816D (BR25) の Flash に書き込みます\n\n"
@@ -1156,6 +1165,7 @@ static void usage(void) {
            "  --force            VM か BTIF がバックアップと一致しなくても restore します\n"
            "  --dp-push          ローダとの通信中、D+ の HIGH をプッシュプルで駆動します\n"
            "  --diag             READ の誤った応答を、読み直した正しい応答と比較して表示します\n");
+        usage_root();
         return;
     }
     printf("vbpi - write the VB6816D (BR25) flash through ISP from Raspberry Pi GPIO\n\n"
@@ -1190,6 +1200,7 @@ static void usage(void) {
            "  --force            restore even if the VM or BTIF differs from the backup\n"
            "  --dp-push          drive D+ high (push-pull) while talking to the loader\n"
            "  --diag             compare each bad READ response with the good one read again\n");
+    usage_root();
 }
 
 static int num(const char *s, uint32_t *v) {
@@ -1278,6 +1289,12 @@ int main(int argc, char **argv) {
         return 2;
     }
     cmd = argv[i++];
+    // 本製品につなぐ命令は root で動かす (2027/01/02)。root でないと実時間の優先度 (SCHED_FIFO) と mlockall が取れず、
+    // チップ ID が取れないことがある。つなぐ前にヘルプと root が要ることを出して止める
+    if (geteuid() != 0 && strcmp(cmd, "info") != 0 && strcmp(cmd, "apply") != 0) {
+        usage();
+        return 2;
+    }
     {
         int pins[4] = {g_o.pins.dp, g_o.pins.dm, g_o.pins.pu, g_o.pins.pwr};
         int a, b;

@@ -315,7 +315,7 @@ $ sudo ./vbpi write b1_fw7.jlp | tee write.log
 | `Permission denied` | 実行の許可が無い (ビルド済みのものをコピーしたとき) | `chmod +x vbpi` |
 | make で `fatal error: ../User/jlisp.h: No such file or directory` | User が pi と同じ並びに無い | ~/vb6816d の下に pi と User を並べてコピーする |
 | `cannot execute binary file: Exec format error` | ビルド済みの vbpi が OS (32 ビットか 64 ビットか) に合わない | 1.2 節のとおり make で作る。または `uname -m` に合うビルド済みのものを使う |
-| `cannot open /dev/gpiomem: Permission denied` | sudo を付けていない | `sudo ./vbpi ...` |
+| ヘルプのあとに `本製品につなぐコマンド (info と apply 以外) には root 権限が必要です` | sudo を付けていない | `sudo ./vbpi ...` |
 | 表示が英語になる | 環境が日本語でない (LC_ALL=C など) | `sudo VB_LANG=ja ./vbpi ...` とする |
 | `バックアップ用ディレクトリ backup を作成できません` | ~/vb6816d に書き込めない、または同じ名前のファイルがある (何も書いていない) | ~/vb6816d で実行する。`--backup-dir` で別の場所にする |
 | `D+ か D- が LOW のままです (プルアップと配線を確認してください)` | 抵抗が GPIO22 につながっていない | 1.1 節の配線を確かめる |
