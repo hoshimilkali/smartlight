@@ -70,7 +70,7 @@ static struct {
     const char *orig;       // --orig file (patch の購入時のファームウェア)
     int unlock;             // --unlock (flash と erase で守るセクタも書く。版 7 のモニタだけ、2027/01/02)
     int yes;                // --yes (CLONE、UNLOCK を打ったものとし、RETRY は自動でやり直し続ける。2027/01/02)
-    int plain;              // --plain (flash、clone、verify: 平文の 512KB の像をエンクリプトしてから使う。2027/01/02)
+    int plain;              // --plain (flash、clone、verify: 平文の 512KB の像を暗号化してから使う。2027/01/02)
     int other_unit;         // --other-unit (patch: --orig の他のターゲットの購入時のファームウェアを使う。BTIF の確かめを飛ばす。2027/01/02)
 } g_opt = {"", NULL, 90, 0, 0, 0, 0, 0, BK_DEFAULT, F_AUTO, 0, 0, 0, NULL, 0, 0, 0, 0};
 
@@ -81,7 +81,7 @@ static struct fimage g_im;              // flash と verify のファイル
 
 // vbpc のバージョン (2027/01/02)。メジャー番号は常駐のモニタのバージョンに合わせる。vbpc を変えたらマイナー番号を 1 つ上げる
 #define VBPC_MAJOR 7
-#define VBPC_MINOR 0
+#define VBPC_MINOR 1
 
 static void usage(void) {
     if (g_ja) {
@@ -102,10 +102,10 @@ static void usage(void) {
         "                               内容が異なるセクタを書き込みます (VM と BTIF はターゲットの値を保持します)\n"
         "  clone <イメージ.bin>         512KB のイメージを全体に書き込みます。保護セクタ、VM、key_mac も書き込みます\n"
         "                               (モニタのバージョン 7 以上。--copy-btif を指定しなければターゲットの BTIF を保持します)\n"
-        "  decrypt <イメージ.bin> <出力.bin>  512KB のイメージをデクリプトします (Flash のヘッダ、uboot のバンク、アプリ領域。ターゲットは不要)\n"
+        "  decrypt <イメージ.bin> <出力.bin>  512KB のイメージを復号します (Flash のヘッダ、uboot のバンク、アプリ領域。ターゲットは不要)\n"
         "                               出力はそのままでは書き込めません。書き込むときは --plain か encrypt を使います\n"
-        "  encrypt <平文.bin> <出力.bin>  デクリプトした (平文の) 512KB のイメージをエンクリプトします (ターゲットは不要。\n"
-        "                               デクリプトして元の平文に戻ることを確認します)。出力は flash や clone で書き込めます\n"
+        "  encrypt <平文.bin> <出力.bin>  復号した (平文の) 512KB のイメージを暗号化します (ターゲットは不要。\n"
+        "                               復号して元の平文に戻ることを確認します)。出力は flash や clone で書き込めます\n"
         "  register <origin.bin> <差分.jlp>  origin_<BTIF>.bin (vbpi) がその差分の購入時のファームウェアであることを確認し、\n"
         "                               dump\\orig\\<BTIF>.bin にコピーします (ターゲットは不要)\n"
         "  reset                        ターゲットをリセットします (Q)。アプリが起動します\n"
@@ -131,8 +131,8 @@ static void usage(void) {
         "                    UNLOCK と入力すると続行します。保護セクタはほかのセクタのあとに書き込みます)\n"
         "  --yes             clone、--unlock: CLONE や UNLOCK の入力を省きます。保護セクタの失敗が続いたときも\n"
         "                    RETRY の入力を待たずに 1 秒ごとに再試行します (Ctrl+C で中止)\n"
-        "  --plain           flash、clone、verify: 平文の 512KB の .bin をエンクリプトしてから使います。\n"
-        "                    --plain が無いときにデクリプト済みのイメージを渡すと、書き込まずに止まります\n"
+        "  --plain           flash、clone、verify: 平文の 512KB の .bin を暗号化してから使います。\n"
+        "                    --plain が無いときに復号済みのイメージを渡すと、書き込まずに止まります\n"
         "数値: 10 進または 0x... (16 進)\n"
         "モニタは電源投入後、約 3 秒だけ PC からの接続を待ちます。先に vbpc を起動してから、ターゲットの電源を入れてください。\n", VBPC_MAJOR, VBPC_MINOR);
         return;
@@ -1284,7 +1284,7 @@ static int cmd_decrypt(const char *in, const char *out) {
     if (!file_save(out, F_BIN, 0, FLASH_SIZE, b)) {
         return 0;
     }
-    printf(TR("[INFO] decrypted image saved to %s (it cannot be written as it is; use --plain or encrypt to write it)\n", "[INFO] デクリプトしたイメージを %s に保存しました (そのままでは書き込めません。書き込むときは --plain か encrypt を使ってください)\n"), out);
+    printf(TR("[INFO] decrypted image saved to %s (it cannot be written as it is; use --plain or encrypt to write it)\n", "[INFO] 復号したイメージを %s に保存しました (そのままでは書き込めません。書き込むときは --plain か encrypt を使ってください)\n"), out);
     return 1;
 }
 
@@ -1305,8 +1305,8 @@ static int cmd_encrypt(const char *in, const char *out) {
     }
     k = jl_kind(b);
     if (k != JL_PLAIN) {
-        fprintf(stderr, k == JL_ENCRYPTED ? TR("[ERROR] %s is already encrypted\n", "[ERROR] %s はすでにエンクリプトされています\n")
-                                          : TR("[ERROR] %s is not a decrypted BR25 image\n", "[ERROR] %s はデクリプト済みの BR25 のイメージではありません\n"), in);
+        fprintf(stderr, k == JL_ENCRYPTED ? TR("[ERROR] %s is already encrypted\n", "[ERROR] %s はすでに暗号化されています\n")
+                                          : TR("[ERROR] %s is not a decrypted BR25 image\n", "[ERROR] %s は復号済みの BR25 のイメージではありません\n"), in);
         return 0;
     }
     if (!jl_encrypt(b, &inf, err, sizeof(err))) {
@@ -1318,7 +1318,7 @@ static int cmd_encrypt(const char *in, const char *out) {
     if (!file_save(out, F_BIN, 0, FLASH_SIZE, b)) {
         return 0;
     }
-    printf(TR("[INFO] encrypted image saved to %s (decrypting it gives the plain image back)\n", "[INFO] エンクリプトしたイメージを %s に保存しました (デクリプトして元の平文に戻ることを確認済み)\n"), out);
+    printf(TR("[INFO] encrypted image saved to %s (decrypting it gives the plain image back)\n", "[INFO] 暗号化したイメージを %s に保存しました (復号して元の平文に戻ることを確認済み)\n"), out);
     return 1;
 }
 
@@ -1343,7 +1343,7 @@ static int plain_check(uint8_t *b, const uint8_t *mask, const char *name) {
     if (!g_opt.plain) {
         if (k == JL_PLAIN) {
             fprintf(stderr, TR("[ERROR] %s is a decrypted image; to write it, add --plain or encrypt it with vbpc encrypt. Nothing written\n",
-                               "[ERROR] %s はデクリプト済みのイメージです。書き込むには --plain を付けるか、vbpc encrypt でエンクリプトしてください。何も書き込んでいません\n"), name);
+                               "[ERROR] %s は復号済みのイメージです。書き込むには --plain を付けるか、vbpc encrypt で暗号化してください。何も書き込んでいません\n"), name);
             return 0;
         }
         return 1;
@@ -1353,15 +1353,15 @@ static int plain_check(uint8_t *b, const uint8_t *mask, const char *name) {
         return 0;
     }
     if (k != JL_PLAIN) {
-        fprintf(stderr, k == JL_ENCRYPTED ? TR("[ERROR] %s is already encrypted (leave out --plain)\n", "[ERROR] %s はすでにエンクリプトされています (--plain を外してください)\n")
-                                          : TR("[ERROR] %s is not a decrypted BR25 image\n", "[ERROR] %s はデクリプト済みの BR25 のイメージではありません\n"), name);
+        fprintf(stderr, k == JL_ENCRYPTED ? TR("[ERROR] %s is already encrypted (leave out --plain)\n", "[ERROR] %s はすでに暗号化されています (--plain を外してください)\n")
+                                          : TR("[ERROR] %s is not a decrypted BR25 image\n", "[ERROR] %s は復号済みの BR25 のイメージではありません\n"), name);
         return 0;
     }
     if (!jl_encrypt(b, &inf, err, sizeof(err))) {
         fprintf(stderr, TR("[ERROR] %s: %s\n", "[ERROR] %s: %s\n"), name, err);
         return 0;
     }
-    printf(TR("[INFO] %s encrypted in memory (decrypting it gives the plain image back)\n", "[INFO] %s をメモリ上でエンクリプトしました (デクリプトして元の平文に戻ることを確認済み)\n"), name);
+    printf(TR("[INFO] %s encrypted in memory (decrypting it gives the plain image back)\n", "[INFO] %s をメモリ上で暗号化しました (復号して元の平文に戻ることを確認済み)\n"), name);
     return 1;
 }
 

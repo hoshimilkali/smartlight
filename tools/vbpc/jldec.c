@@ -109,7 +109,7 @@ static int ent_read(const uint8_t *b, uint32_t off, uint32_t database, int dah, 
         return 0;
     }
     if (crc16x(b + off + 2, 30) != rd16(b + off)) {
-        snprintf(err, errlen, TR("entry CRC mismatch at 0x%X (not an encrypted BR25 image, or already decrypted?)", "0x%X の項目の CRC が一致しません (エンクリプトされた BR25 のイメージではないか、すでにデクリプト済みです)"), off);
+        snprintf(err, errlen, TR("entry CRC mismatch at 0x%X (not an encrypted BR25 image, or already decrypted?)", "0x%X の項目の CRC が一致しません (暗号化された BR25 のイメージではないか、すでに復号済みです)"), off);
         return 0;
     }
     e->offset = rd32(b + off + 4);
@@ -278,7 +278,7 @@ int jl_encrypt(uint8_t *b, struct jldec_info *inf, char *err, size_t errlen) {
     memcpy(chk, b, JLDEC_SIZE);
     if (!jl_decrypt(chk, &i2, err, errlen) || memcmp(chk, plain, JLDEC_SIZE) != 0) {
         if (memcmp(chk, plain, JLDEC_SIZE) != 0) {
-            snprintf(err, errlen, "%s", TR("decrypting the result does not give the plain image back", "エンクリプトした結果をデクリプトしても元の平文に戻りません"));
+            snprintf(err, errlen, "%s", TR("decrypting the result does not give the plain image back", "暗号化した結果を復号しても元の平文に戻りません"));
         }
         memcpy(b, plain, JLDEC_SIZE);
         goto out;

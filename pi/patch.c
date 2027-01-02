@@ -108,7 +108,7 @@ int patch_load(const char *path, patch_t *p, char *err, size_t errlen) {
     p->encbase = rd32(b + 592);
     p->enc = rd32(b + 596);
     p->enclen = rd32(b + 600);
-    if (p->enc < p->encbase || p->enc + p->enclen > PATCH_FLASH) return fail(err, errlen, TR("bad encrypted range", "エンクリプトの範囲が正しくありません"));
+    if (p->enc < p->encbase || p->enc + p->enclen > PATCH_FLASH) return fail(err, errlen, TR("bad encrypted range", "暗号化の範囲が正しくありません"));
     p->nmask = rd16(b + 604);
     p->nsec = rd16(b + 606);
     p->loader_len = rd32(b + 608);

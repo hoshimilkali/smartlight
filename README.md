@@ -64,7 +64,7 @@ PS> gcc -O2 -Wall -o vbpc.exe vbpc.c mon.c serial.c fileio.c jldec.c ..\..\pi\pa
 - 電源を入れると、常駐のモニタが先に動き、PC の USB につないだときは約 3 秒、PC からの接続を待ちます。そのあいだは音声を受け付けません
 - 差分ファイル (b1_fw7.jlp) は、作者が購入した本製品 (3 つ。どれも同じファームウェア) の購入時のファームウェアに合わせて作っています。製品のファームウェアのバージョンアップなどで、購入時のファームウェアがこれと違うときは、vbpi の check が `ターゲットは期待する購入時のファームウェアではありません` と `何も書き込んでいません` を出して止まります。そのときは、この差分ファイルは使えません
 - 購入時のファームウェアのバックアップ (`backup/origin_<BTIF>.bin`) は、書き込みのあとでは作り直せません。必ず PC などにも残してください。購入時の状態に戻す方法は [簡略版の第 2 部の 3.3 節](docs/quick-2-vbpc.md#33-購入時の状態に戻す-clone) と [詳しい版の第 2 部の 2.7 節](docs/guide-2-vbpc.md#27-購入時の状態に戻す-clone) (PC の vbpc の clone で 1 回で戻す)
-- vbpc の decrypt の出力 (デクリプトしたイメージ) をそのまま本製品に書くと起動しなくなります。書くときは `--plain` か encrypt でエンクリプトします (vbpc は `--plain` なしのデクリプト済みのイメージを断ります)
+- vbpc の decrypt の出力 (復号したイメージ) をそのまま本製品に書くと起動しなくなります。書くときは `--plain` か encrypt で暗号化します (vbpc は `--plain` なしの復号済みのイメージを断ります)
 - ソースのコメントには、公開していない設計の文書 (docs/pi-firstwrite.md、docs/loader-protocol.md、docs/progress.md、CLAUDE.md など) の名前が出てきます
 
 ## 確認の状況
@@ -72,7 +72,7 @@ PS> gcc -O2 -Wall -o vbpc.exe vbpc.c mon.c serial.c fileio.c jldec.c ..\..\pi\pa
 作者は Raspberry Pi 3 Model B と Raspberry Pi 3 Model A+ で、ソースから make した vbpi を試しました。
 Raspberry Pi の 2 番ピン (+5V) からの給電と、USB-A メスの変換基板を通す配線も試しました。
 2027/01/02 に、1 つのターゲットで、vbpc の clone で購入時の状態に戻し、第 1 部 (check、--dry-run write、write) と第 2 部 (status、id、read、flash、patch --dry-run) を通しました。
-encrypt は、8 つのイメージで decrypt してから encrypt して元のイメージに戻ること、平文の 1 バイトの変更がエンクリプトしたデータの同じ 1 バイトだけを変えることを確かめました。
+encrypt は、8 つのイメージで decrypt してから encrypt して元のイメージに戻ること、平文の 1 バイトの変更が暗号化したデータの同じ 1 バイトだけを変えることを確かめました。
 `flash --dry-run --plain` は実機で試しました (直していない平文で書き込むセクタ 0)。直した平文を実機に書いたことはありません
 
 - **Raspberry Pi と本製品の間の線は短くしてください。** 変換基板を通すと線が長くなり、Raspberry Pi と本製品が通信できなくなったことがあります
@@ -93,7 +93,7 @@ encrypt は、8 つのイメージで decrypt してから encrypt して元の�
 - バックアップファイルの名前と置き場所を変えました。第 1 部の backup.bin は、`backup/origin_<BTIF>.bin` になりました (vbpi の check と write が作る)。書く前のバックアップは `backup/backup_<BTIF>_<連番>.bin` です。vbpi と vbpc で同じ決まりです。`--backup-dir` の既定は backup です
 - vbpc: 読み出しを速くし (512KB で約 3 秒)、id、clone、decrypt、`--unlock`、`--yes` を足しました。register は不要になりました (`backup\origin_<BTIF>.bin` を置けば、id と patch が使う)
 - vbpi: clone (全セクタを書く)、id、差分ファイル無しの read、`--yes` を足しました
-- vbpc: encrypt と `--plain` を足しました。decrypt で平文にして直したファームウェアを、エンクリプトして書けます ([第 2 部の 2.10 節](docs/guide-2-vbpc.md#210-平文のファームウェアを直して書く-decryptencrypt--plain))。デクリプト済みのイメージを `--plain` なしで書こうとすると止まります
+- vbpc: encrypt と `--plain` を足しました。decrypt で平文にして直したファームウェアを、暗号化して書けます ([第 2 部の 2.10 節](docs/guide-2-vbpc.md#210-平文のファームウェアを直して書く-decryptencrypt--plain))。復号済みのイメージを `--plain` なしで書こうとすると止まります
 - vbpi と vbpc は、ターゲットが期待と違って止まるとき、その BTIF と、書かれている常駐のモニタのバージョンを表示します
 
 **前のバージョン (fw2.jlp、fw3.jlp、fw4.jlp) を書いたターゲットを b1_fw7.jlp にする手順** (Raspberry Pi で行います。配線と電源の操作は [第 1 部](docs/guide-1-firstwrite.md) と同じ):

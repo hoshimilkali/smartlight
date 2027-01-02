@@ -1124,7 +1124,7 @@ static void cmd_info(const patch_t *p) {
 
 // vbpi のバージョン (2027/01/02)。メジャー番号は組み込みのローダ (jlloader.c) のバージョンに合わせる。vbpi を変えたらマイナー番号を 1 つ上げる
 #define VBPI_MAJOR 7
-#define VBPI_MINOR 0
+#define VBPI_MINOR 1
 
 // root でないときは、本製品につなぐ命令に root 権限が要ることをヘルプの最後に知らせる (2027/01/02)。
 // sudo を付け忘れてヘルプが出たとき、原因が分かるように
