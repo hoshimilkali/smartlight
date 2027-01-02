@@ -15,8 +15,8 @@
 
 | 部 | 簡略版 | 詳しい版 (説明、表示の例、困ったときの表) |
 |---|---|---|
-| 第 1 部: Raspberry Pi で初回の書き込み | [docs/quick-1-firstwrite.md](docs/quick-1-firstwrite.md) | [docs/guide-1-firstwrite.md](docs/guide-1-firstwrite.md) |
-| 第 2 部: PC の USB で読み書き (vbpc) | [docs/quick-2-vbpc.md](docs/quick-2-vbpc.md) | [docs/guide-2-vbpc.md](docs/guide-2-vbpc.md) |
+| 第 1 部: Raspberry Pi による初回の書き込み | [docs/quick-1-firstwrite.md](docs/quick-1-firstwrite.md) | [docs/guide-1-firstwrite.md](docs/guide-1-firstwrite.md) |
+| 第 2 部: USB 接続による読み出しと書き込み (vbpc) | [docs/quick-2-vbpc.md](docs/quick-2-vbpc.md) | [docs/guide-2-vbpc.md](docs/guide-2-vbpc.md) |
 
 ## ファイル
 
@@ -93,12 +93,12 @@ encrypt は、8 つのイメージで decrypt してから encrypt して元の�
 - バックアップファイルの名前と置き場所を変えました。第 1 部の backup.bin は、`backup/origin_<BTIF>.bin` になりました (vbpi の check と write が作る)。書く前のバックアップは `backup/backup_<BTIF>_<連番>.bin` です。vbpi と vbpc で同じ決まりです。`--backup-dir` の既定は backup です
 - vbpc: 読み出しを速くし (512KB で約 3 秒)、id、clone、decrypt、`--unlock`、`--yes` を足しました。register は不要になりました (`backup\origin_<BTIF>.bin` を置けば、id と patch が使う)
 - vbpi: clone (全セクタを書く)、id、差分ファイル無しの read、`--yes` を足しました
-- vbpc: encrypt と `--plain` を足しました。decrypt で平文にして直したファームウェアを、暗号化して書けます ([第 2 部の 2.10 節](docs/guide-2-vbpc.md#210-平文のファームウェアを直して書く-decryptencrypt--plain))。復号済みのイメージを `--plain` なしで書こうとすると止まります
+- vbpc: encrypt と `--plain` を足しました。decrypt で平文にして直したファームウェアを、暗号化して書けます ([第 2 部の 2.10 節](docs/guide-2-vbpc.md#210-平文のファームウェアの修正と書き込み-decryptencrypt--plain))。復号済みのイメージを `--plain` なしで書こうとすると止まります
 - vbpi と vbpc は、ターゲットが期待と違って止まるとき、その BTIF と、書かれている常駐のモニタのバージョンを表示します
 
 **前のバージョン (fw2.jlp、fw3.jlp、fw4.jlp) を書いたターゲットを b1_fw7.jlp にする手順** (Raspberry Pi で行います。配線と電源の操作は [第 1 部](docs/guide-1-firstwrite.md) と同じ):
 
-1. 新しい vbpi と b1_fw7.jlp を ~/vb6816d に置きます ([第 1 部の 1.2 節](docs/guide-1-firstwrite.md#12-raspberry-pi-にファイルを置く))
+1. 新しい vbpi と b1_fw7.jlp を ~/vb6816d に置きます ([第 1 部の 1.2 節](docs/guide-1-firstwrite.md#12-raspberry-pi-へのファイルの配置とビルド))
 2. BTIF (Flash の 0x7EF00 からの 10 バイト。ターゲットごとに違う) を調べます。`sudo VB_LANG=ja ./vbpi id b1_fw7.jlp` の `BTIF (0x7EF00、10 バイト): ...` の 20 けたです (512KB は読まないので早く終わります)
 3. 前のバージョンの初回の書き込みで作った backup.bin (購入時のファームウェア) の名前を変えます
 
