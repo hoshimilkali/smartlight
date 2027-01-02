@@ -1122,6 +1122,10 @@ static void cmd_info(const patch_t *p) {
     }
 }
 
+// vbpi のバージョン (2027/01/02)。メジャー番号は組み込みのローダ (jlloader.c) のバージョンに合わせる。vbpi を変えたらマイナー番号を 1 つ上げる
+#define VBPI_MAJOR 7
+#define VBPI_MINOR 0
+
 // root でないときは、本製品につなぐ命令に root 権限が要ることをヘルプの最後に知らせる (2027/01/02)。
 // sudo を付け忘れてヘルプが出たとき、原因が分かるように
 static void usage_root(void) {
@@ -1133,7 +1137,7 @@ static void usage_root(void) {
 
 static void usage(void) {
     if (g_ja) {
-        printf("vbpi - Raspberry Pi の GPIO から ISP で VB6816D (BR25) の Flash に書き込みます\n\n"
+        printf("vbpi %d.%d - Raspberry Pi の GPIO から ISP で VB6816D (BR25) の Flash に書き込みます\n\n"
            "使い方: sudo ./vbpi [オプション] check <差分.jlp>\n"
            "        sudo ./vbpi [オプション] write <差分.jlp>\n"
            "        sudo ./vbpi [オプション] restore <差分.jlp> <origin_BTIF.bin>\n"
@@ -1164,11 +1168,11 @@ static void usage(void) {
            "  --yes              clone: CLONE の入力を省きます\n"
            "  --force            VM か BTIF がバックアップと一致しなくても restore します\n"
            "  --dp-push          ローダとの通信中、D+ の HIGH をプッシュプルで駆動します\n"
-           "  --diag             READ の誤った応答を、読み直した正しい応答と比較して表示します\n");
+           "  --diag             READ の誤った応答を、読み直した正しい応答と比較して表示します\n", VBPI_MAJOR, VBPI_MINOR);
         usage_root();
         return;
     }
-    printf("vbpi - write the VB6816D (BR25) flash through ISP from Raspberry Pi GPIO\n\n"
+    printf("vbpi %d.%d - write the VB6816D (BR25) flash through ISP from Raspberry Pi GPIO\n\n"
            "usage: sudo ./vbpi [options] check <patch.jlp>\n"
            "       sudo ./vbpi [options] write <patch.jlp>\n"
            "       sudo ./vbpi [options] restore <patch.jlp> <origin_BTIF.bin>\n"
@@ -1199,7 +1203,7 @@ static void usage(void) {
            "  --yes              clone: do not ask for CLONE\n"
            "  --force            restore even if the VM or BTIF differs from the backup\n"
            "  --dp-push          drive D+ high (push-pull) while talking to the loader\n"
-           "  --diag             compare each bad READ response with the good one read again\n");
+           "  --diag             compare each bad READ response with the good one read again\n", VBPI_MAJOR, VBPI_MINOR);
     usage_root();
 }
 
@@ -1243,7 +1247,10 @@ int main(int argc, char **argv) {
         const char *a = argv[i];
         int has = i + 1 < argc;
 
-        if (strcmp(a, "--dry-run") == 0) {
+        if (strcmp(a, "--version") == 0) {
+            printf("vbpi %d.%d\n", VBPI_MAJOR, VBPI_MINOR);
+            return 0;
+        } else         if (strcmp(a, "--dry-run") == 0) {
             g_o.dry = 1;
         } else if (strcmp(a, "--force") == 0) {
             g_o.force = 1;
@@ -1294,6 +1301,10 @@ int main(int argc, char **argv) {
     if (geteuid() != 0 && strcmp(cmd, "info") != 0 && strcmp(cmd, "apply") != 0) {
         usage();
         return 2;
+    }
+    // 本製品につなぐ命令は、最初の行に vbpi のバージョンを出す (ログで使ったツールの版が分かるように)
+    if (strcmp(cmd, "info") != 0 && strcmp(cmd, "apply") != 0) {
+        printf("vbpi %d.%d\n", VBPI_MAJOR, VBPI_MINOR);
     }
     {
         int pins[4] = {g_o.pins.dp, g_o.pins.dm, g_o.pins.pu, g_o.pins.pwr};

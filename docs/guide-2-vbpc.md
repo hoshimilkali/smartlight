@@ -19,6 +19,7 @@ PS C:\vb6816d> .\vbpc.exe status
 **表示** (画面に出る文字。数値は毎回、またターゲットごとに違う):
 
 ```text
+[INFO] vbpc 7.0
 [INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
 ```
 
@@ -92,6 +93,7 @@ PS C:\vb6816d> .\vbpc.exe status
 **表示** (成功。途中の行は省略):
 
 ```text
+[INFO] vbpc 7.0
 [INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
 [INFO] モニタのバージョン 7、JEDEC 856013、SR1 00、SR2 00、書き込み可能範囲 7 個
 [INFO] 書き込み可能範囲 1: 0x03000-0x03FFF (1 セクタ)
@@ -112,6 +114,7 @@ PS C:\vb6816d> .\vbpc.exe id
 **表示** (成功):
 
 ```text
+[INFO] vbpc 7.0
 [INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
 [INFO] モニタのバージョン 7、JEDEC 856013、SR1 00、SR2 00、書き込み可能範囲 7 個
 [INFO] BTIF (0x7EF00、10 バイト): 0123456789abcdef0123
@@ -136,6 +139,7 @@ PS C:\vb6816d> .\vbpc.exe read 0 0x80000 a.bin
 **表示** (成功):
 
 ```text
+[INFO] vbpc 7.0
 [INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
 [INFO] モニタのバージョン 7、JEDEC 856013、SR1 00、SR2 00、書き込み可能範囲 7 個
 [INFO] 読み出し中 0x80000 / 0x80000
@@ -212,6 +216,7 @@ PS C:\vb6816d> .\vbpc.exe patch --dry-run b1_fw7.jlp
 **表示**:
 
 ```text
+[INFO] vbpc 7.0
 [INFO] 差分ファイル b1_fw7.jlp: 17 セクタ
 [INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
 [INFO] 1 回目と 2 回目の読み出しが一致しました
@@ -371,6 +376,7 @@ $ sudo ./vbpi clone backup/origin_0123456789abcdef0123.bin
 
 | オプション | 内容 | 既定 |
 |---|---|---|
+| `--version` | vbpc のバージョン (例: `vbpc 7.0`) を表示して終わる (本製品につながない) | |
 | `--port COMn` | COM ポートの名前を指定する | 自動で探す (VID 1209、PID 0002) |
 | `--wait <秒>` | COM ポートが現れるのを待つ時間 | 90 |
 | `--log <ファイル>` | モニタとのやりとりをファイルに記録する | |
@@ -390,6 +396,8 @@ $ sudo ./vbpi clone backup/origin_0123456789abcdef0123.bin
 | `--plain` | flash、clone、verify で、平文 (decrypt の出力を直したもの) の 512KB の .bin を、メモリ上でエンクリプトしてから使う | |
 
 `--reset` を付けなくても、vbpc がポートを閉じて 10 秒たつと、本製品は普段どおり起動します。
+
+vbpc のバージョンは「メジャー番号.マイナー番号」です。メジャー番号は常駐のモニタのバージョンに合わせ、vbpc を変えるたびにマイナー番号を上げます。本製品につなぐコマンドは、最初の行に `[INFO] vbpc 7.0` のようにバージョンを表示します。
 
 **vbpc が守ること**
 

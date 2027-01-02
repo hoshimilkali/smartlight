@@ -205,6 +205,7 @@ $ sudo ./vbpi check b1_fw7.jlp | tee check.log
 **表示** (成功):
 
 ```text
+vbpi 7.0
 時刻の読み取りの所要時間は 1007 ns
 ターゲットの電源を切ってから Enter を押してください: 5 秒待ちます
 ターゲットの電源を入れてください
@@ -354,6 +355,7 @@ check、write、restore、clone は、読み出した 512KB を `backup/backup_<
 
 | オプション | 内容 | 既定 |
 |---|---|---|
+| `--version` | vbpi のバージョン (例: `vbpi 7.0`) を表示して終わる (本製品につながない) | |
 | `--backup-dir <ディレクトリ>` | バックアップと origin ファイルの置き場所 (無ければ作る) | backup |
 | `--dry-run` | ERASE と PROG を送らず、書くセクタを表示するだけ (write、restore、clone) | |
 | `--force` | restore で、VM か BTIF がバックアップと一致しなくても進む | |
@@ -371,6 +373,8 @@ check、write、restore、clone は、読み出した 512KB を `backup/backup_<
 | `--ts <us>`、`--tl <us>` | コマンドのシンボル 0 と 1 の LOW の長さ (tl >= 2 ts + 2) | 4 と 40 |
 | `--dp-push` | ローダとの通信中、D+ の HIGH をプッシュプルで出す (開発用) | |
 | `--diag` | READ の誤った応答を、読み直した正しい応答と比べて表示する (開発用) | |
+
+vbpi のバージョンは「メジャー番号.マイナー番号」です。メジャー番号は組み込みのローダのバージョンに合わせ、vbpi を変えるたびにマイナー番号を上げます。本製品につなぐコマンドは、最初の行にバージョンを表示します。
 
 GPIO の番号は 2-27 で、重ならないように指定します。`--all`、`--copy-btif`、`--yes` は clone だけで使えます。普段は `--backup-dir`、`--dry-run` のほかは付けません。
 

@@ -79,10 +79,14 @@ static int g_patching;                  // patch の途中 (flash_cur の案内�
 static uint8_t g_cur[FLASH_SIZE];       // いまの中身 (read で読んだもの)
 static struct fimage g_im;              // flash と verify のファイル
 
+// vbpc のバージョン (2027/01/02)。メジャー番号は常駐のモニタのバージョンに合わせる。vbpc を変えたらマイナー番号を 1 つ上げる
+#define VBPC_MAJOR 7
+#define VBPC_MINOR 0
+
 static void usage(void) {
     if (g_ja) {
         printf(
-        "vbpc - 常駐モニタ (USB CDC) 経由で VB6816D の Flash を読み書きします\n"
+        "vbpc %d.%d - 常駐モニタ (USB CDC) 経由で VB6816D の Flash を読み書きします\n"
         "\n"
         "使い方: vbpc [オプション] <コマンド> [引数]\n"
         "コマンド:\n"
@@ -130,11 +134,11 @@ static void usage(void) {
         "  --plain           flash、clone、verify: 平文の 512KB の .bin をエンクリプトしてから使います。\n"
         "                    --plain が無いときにデクリプト済みのイメージを渡すと、書き込まずに止まります\n"
         "数値: 10 進または 0x... (16 進)\n"
-        "モニタは電源投入後、約 3 秒だけ PC からの接続を待ちます。先に vbpc を起動してから、ターゲットの電源を入れてください。\n");
+        "モニタは電源投入後、約 3 秒だけ PC からの接続を待ちます。先に vbpc を起動してから、ターゲットの電源を入れてください。\n", VBPC_MAJOR, VBPC_MINOR);
         return;
     }
     printf(
-        "vbpc - read and write the VB6816D flash through the resident monitor (USB CDC)\n"
+        "vbpc %d.%d - read and write the VB6816D flash through the resident monitor (USB CDC)\n"
         "\n"
         "usage: vbpc [options] <command> [args]\n"
         "commands:\n"
@@ -182,7 +186,7 @@ static void usage(void) {
         "  --plain           flash, clone, verify: encrypt a plain 512KB .bin before use;\n"
         "                    without --plain, a decrypted image is refused and nothing is written\n"
         "numbers: decimal or 0x... (hex)\n"
-        "The monitor waits about 3 s after power-on for the PC: start vbpc first, then power the target.\n");
+        "The monitor waits about 3 s after power-on for the PC: start vbpc first, then power the target.\n", VBPC_MAJOR, VBPC_MINOR);
 }
 
 static int parse_num(const char *s, unsigned int *v) {
@@ -1417,6 +1421,9 @@ int main(int argc, char **argv) {
             g_opt.other_unit = 1;
         } else if (strcmp(a, "--orig") == 0 && more) {
             g_opt.orig = argv[++i];
+        } else if (strcmp(a, "--version") == 0) {
+            printf("vbpc %d.%d\n", VBPC_MAJOR, VBPC_MINOR);
+            return 0;
         } else if (strcmp(a, "--help") == 0 || strcmp(a, "-h") == 0) {
             usage();
             return 0;
@@ -1432,6 +1439,10 @@ int main(int argc, char **argv) {
         return 1;
     }
     cmd = pos[0];
+    // 本製品につなぐコマンドは、最初の行に vbpc のバージョンを出す (ログで使ったツールの版が分かるように)
+    if (strcmp(cmd, "decrypt") != 0 && strcmp(cmd, "encrypt") != 0 && strcmp(cmd, "register") != 0) {
+        printf("[INFO] vbpc %d.%d\n", VBPC_MAJOR, VBPC_MINOR);
+    }
     if (g_opt.unlock && strcmp(cmd, "flash") != 0 && strcmp(cmd, "erase") != 0) {
         fprintf(stderr, TR("[ERROR] --unlock is only for flash and erase (clone unlocks by itself)\n", "[ERROR] --unlock は flash と erase でのみ使えます (clone は自動で許可します)\n"));
         return 1;
@@ -1530,8 +1541,8 @@ int main(int argc, char **argv) {
             fprintf(stderr, TR("[ERROR] cannot create %s\n", "[ERROR] %s を作成できません\n"), g_opt.log);
             return 1;
         }
-        fprintf(g_log, "--- %04d/%02d/%02d %02d:%02d:%02d vbpc %s", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday,
-                tm->tm_hour, tm->tm_min, tm->tm_sec, cmd);
+        fprintf(g_log, "--- %04d/%02d/%02d %02d:%02d:%02d vbpc %d.%d %s", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday,
+                tm->tm_hour, tm->tm_min, tm->tm_sec, VBPC_MAJOR, VBPC_MINOR, cmd);
         for (i = 1; i < npos; i++) {
             fprintf(g_log, " %s", pos[i]);
         }
