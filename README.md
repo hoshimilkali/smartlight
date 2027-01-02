@@ -9,50 +9,6 @@
 **この改造は自己責任で行ってください。** 本製品が動かなくなっても、作者は責任を負いません。
 作者は株式会社大創産業、WANSON、Jieli とは関係がありません。
 
-## 更新の履歴
-
-### 2027/01/02: 差分ファイルを b1_fw7.jlp にし、vbpi と vbpc を新しくした
-
-- 差分ファイルを fw4.jlp から **b1_fw7.jlp** に替えました (fw4.jlp は消しました)。常駐のモニタをバージョン 7 にし、vbpc の clone (購入時の状態に 1 回で戻す) が使えるようになりました。本製品の音声と動作は fw4.jlp と同じです
-- 名前の決まり: `b<B>_fw<M>.jlp` の B は購入時のファームウェアの種類 (いまは 1 だけ)、M は常駐のモニタのバージョンです。購入時のファームウェアのバージョンが違う製品が出たときは、B を変えた別の差分ファイルを用意します
-- vbpi と vbpc の表示を、日本語の環境では日本語にしました (それ以外は英語)
-- バックアップファイルの名前と置き場所を変えました。第 1 部の backup.bin は、backup/origin_<BTIF>.bin になりました (vbpi の check と write が作る)。書く前のバックアップは backup/backup_<BTIF>_<連番>.bin です。vbpi と vbpc で同じ決まりです。`--backup-dir` の既定は backup です
-- vbpc: 読み出しを速くし (512KB で約 3 秒)、id、clone、decrypt、`--unlock`、`--yes` を足しました。register は不要になりました (backup\origin_<BTIF>.bin を置けば、id と patch が使う)
-- vbpi: clone (全セクタを書く)、id、差分ファイル無しの read、`--yes` を足しました
-- vbpc: encrypt と `--plain` を足しました。decrypt で平文にして直したファームウェアを、エンクリプトして書けます ([第 2 部の 2.10 節](docs/guide-2-vbpc.md#210-平文のファームウェアを直して書く-decryptencrypt--plain))。デクリプト済みのイメージを `--plain` なしで書こうとすると止まります
-- vbpi と vbpc は、ターゲットが期待と違って止まるとき、その BTIF と、書かれている常駐のモニタのバージョンを表示します
-
-**前のバージョン (fw2.jlp、fw3.jlp、fw4.jlp) を書いたターゲットを b1_fw7.jlp にする手順** (Raspberry Pi で行います。配線と電源の操作は [第 1 部](docs/guide-1-firstwrite.md) と同じ):
-
-1. 新しい vbpi と b1_fw7.jlp を ~/vb6816d に置きます ([第 1 部の 1.2 節](docs/guide-1-firstwrite.md#12-raspberry-pi-にファイルを置く))
-2. BTIF (Flash の 0x7EF00 からの 10 バイト。ターゲットごとに違う) を調べます。`sudo ./vbpi id b1_fw7.jlp` の `BTIF (0x7EF00、10 バイト): ...` の 20 けたです (512KB は読まないので早く終わります)
-3. 前のバージョンの初回の書き込みで作った backup.bin (購入時のファームウェア) の名前を変えます
-
-   ```sh
-   $ mkdir -p backup
-   $ cp unit1/backup.bin backup/origin_0123456789abcdef0123.bin
-   ```
-
-   0123456789abcdef0123 は、手順 2 の BTIF に置き換えます
-4. 購入時のファームウェアに b1_fw7.jlp を当てたイメージを作り、clone で全体に書きます
-
-   ```sh
-   $ ./vbpi apply b1_fw7.jlp backup/origin_0123456789abcdef0123.bin new_fw7.bin
-   $ sudo ./vbpi --dry-run clone new_fw7.bin
-   $ sudo ./vbpi clone new_fw7.bin
-   ```
-
-   apply で `17 セクタに差分を適用しました。新しい SHA-256 が一致` と出れば、backup.bin は購入時のファームウェアです。
-   clone は `CLONE` の入力を求めます。 BTIF はターゲットの値を残します。設定の保存領域は購入時の値に戻ります
-5. PC の C:\vb6816d\backup\ にも origin_<BTIF>.bin をコピーします ([第 2 部の 2.2 節](docs/guide-2-vbpc.md#22-pc-の準備))。前の vbpc のバックアップ (dump\vbpc_<時刻>.bin、dump\orig\) はそのまま残してかまいません
-
-前のバージョンのモニタ (バージョン 6 以前) は、vbpc の clone と `--unlock` に対応していないので、この手順は Raspberry Pi で行います。
-
-### 2027/01/01 以前
-
-- ツールの名前を変えました (旧名: vbpi は vbisp、vbpc は jlmon)
-- fw4.jlp (モニタのバージョン 6): PC に差したときに LED を 1 回点滅させ、USB 3 の青いポートに直接差して PC との接続が成り立たないときも約 5 秒でいつもの動作に戻るようにしました
-
 ## チュートリアル
 
 **まず [簡略版の第 1 部](docs/quick-1-firstwrite.md) を読んでください。** 各文書から、ほかの文書へリンクしています。
@@ -125,6 +81,50 @@ encrypt は、8 つのイメージで decrypt してから encrypt して元の�
 - 変換基板を使わずに、本製品のピンへ直接つなぐ配線
 - ビルド済みの vbpi-arm64 と vbpi-armhf での check と write (vbpi-armhf は 32 ビットの OS での動作も)
 - 前のバージョンを書いたターゲットを b1_fw7.jlp にする手順の、apply から clone までの通し (作者は、別に作った同じ内容のイメージで vbpi の clone を試した)
+
+## 更新の履歴
+
+### 2027/01/02: 差分ファイルを b1_fw7.jlp にし、vbpi と vbpc を新しくした
+
+- 差分ファイルを fw4.jlp から **b1_fw7.jlp** に替えました (fw4.jlp は消しました)。常駐のモニタをバージョン 7 にし、vbpc の clone (購入時の状態に 1 回で戻す) が使えるようになりました。本製品の音声と動作は fw4.jlp と同じです
+- 名前の決まり: `b<B>_fw<M>.jlp` の B は購入時のファームウェアの種類 (いまは 1 だけ)、M は常駐のモニタのバージョンです。購入時のファームウェアのバージョンが違う製品が出たときは、B を変えた別の差分ファイルを用意します
+- vbpi と vbpc の表示を、日本語の環境では日本語にしました (それ以外は英語)
+- バックアップファイルの名前と置き場所を変えました。第 1 部の backup.bin は、backup/origin_<BTIF>.bin になりました (vbpi の check と write が作る)。書く前のバックアップは backup/backup_<BTIF>_<連番>.bin です。vbpi と vbpc で同じ決まりです。`--backup-dir` の既定は backup です
+- vbpc: 読み出しを速くし (512KB で約 3 秒)、id、clone、decrypt、`--unlock`、`--yes` を足しました。register は不要になりました (backup\origin_<BTIF>.bin を置けば、id と patch が使う)
+- vbpi: clone (全セクタを書く)、id、差分ファイル無しの read、`--yes` を足しました
+- vbpc: encrypt と `--plain` を足しました。decrypt で平文にして直したファームウェアを、エンクリプトして書けます ([第 2 部の 2.10 節](docs/guide-2-vbpc.md#210-平文のファームウェアを直して書く-decryptencrypt--plain))。デクリプト済みのイメージを `--plain` なしで書こうとすると止まります
+- vbpi と vbpc は、ターゲットが期待と違って止まるとき、その BTIF と、書かれている常駐のモニタのバージョンを表示します
+
+**前のバージョン (fw2.jlp、fw3.jlp、fw4.jlp) を書いたターゲットを b1_fw7.jlp にする手順** (Raspberry Pi で行います。配線と電源の操作は [第 1 部](docs/guide-1-firstwrite.md) と同じ):
+
+1. 新しい vbpi と b1_fw7.jlp を ~/vb6816d に置きます ([第 1 部の 1.2 節](docs/guide-1-firstwrite.md#12-raspberry-pi-にファイルを置く))
+2. BTIF (Flash の 0x7EF00 からの 10 バイト。ターゲットごとに違う) を調べます。`sudo ./vbpi id b1_fw7.jlp` の `BTIF (0x7EF00、10 バイト): ...` の 20 けたです (512KB は読まないので早く終わります)
+3. 前のバージョンの初回の書き込みで作った backup.bin (購入時のファームウェア) の名前を変えます
+
+   ```sh
+   $ mkdir -p backup
+   $ cp unit1/backup.bin backup/origin_0123456789abcdef0123.bin
+   ```
+
+   0123456789abcdef0123 は、手順 2 の BTIF に置き換えます
+4. 購入時のファームウェアに b1_fw7.jlp を当てたイメージを作り、clone で全体に書きます
+
+   ```sh
+   $ ./vbpi apply b1_fw7.jlp backup/origin_0123456789abcdef0123.bin new_fw7.bin
+   $ sudo ./vbpi --dry-run clone new_fw7.bin
+   $ sudo ./vbpi clone new_fw7.bin
+   ```
+
+   apply で `17 セクタに差分を適用しました。新しい SHA-256 が一致` と出れば、backup.bin は購入時のファームウェアです。
+   clone は `CLONE` の入力を求めます。 BTIF はターゲットの値を残します。設定の保存領域は購入時の値に戻ります
+5. PC の C:\vb6816d\backup\ にも origin_<BTIF>.bin をコピーします ([第 2 部の 2.2 節](docs/guide-2-vbpc.md#22-pc-の準備))。前の vbpc のバックアップ (dump\vbpc_<時刻>.bin、dump\orig\) はそのまま残してかまいません
+
+前のバージョンのモニタ (バージョン 6 以前) は、vbpc の clone と `--unlock` に対応していないので、この手順は Raspberry Pi で行います。
+
+### 2027/01/01 以前
+
+- ツールの名前を変えました (旧名: vbpi は vbisp、vbpc は jlmon)
+- fw4.jlp (モニタのバージョン 6): PC に差したときに LED を 1 回点滅させ、USB 3 の青いポートに直接差して PC との接続が成り立たないときも約 5 秒でいつもの動作に戻るようにしました
 
 ## 参考にした資料
 
