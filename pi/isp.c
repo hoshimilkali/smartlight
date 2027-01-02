@@ -9,6 +9,7 @@
 // jlisp.c (ローダとの通信) の HAL もここに置く。時刻は ns なので jl_hal_tpu = 1000。
 #include "isp.h"
 #include "hal.h"
+#include "lang.h"
 #include "../User/jlisp.h"
 
 #include <stdio.h>
@@ -134,21 +135,21 @@ int isp_enter(uint32_t timeout_ms) {
     hal_out(g_p.pu, 0);
     if (g_p.pwr >= 0) {
         hal_out(g_p.pwr, 0);
-        printf("target power off, waiting %u s\n", OFF_MS / 1000u);
+        printf(TR("target power off, waiting %u s\n", "ターゲットの電源を切りました。%u 秒待ちます\n"), OFF_MS / 1000u);
     } else {
-        printf("Turn the target power OFF, then press Enter: ");
+        printf(TR("Turn the target power OFF, then press Enter: ", "ターゲットの電源を切ってから Enter を押してください: "));
         fflush(stdout);
         while ((c = getchar()) != '\n' && c != EOF) {
         }
-        printf("waiting %u s\n", OFF_MS / 1000u);
+        printf(TR("waiting %u s\n", "%u 秒待ちます\n"), OFF_MS / 1000u);
     }
     hal_sleep_ms(OFF_MS);
     hal_out(g_p.pu, 1);
     if (g_p.pwr >= 0) {
         hal_out(g_p.pwr, 1);
-        printf("target power on\n");
+        printf(TR("target power on\n", "ターゲットの電源を入れました\n"));
     } else {
-        printf("Turn the target power ON now\n");
+        printf(TR("Turn the target power ON now\n", "ターゲットの電源を入れてください\n"));
     }
     fflush(stdout);
 
@@ -156,7 +157,7 @@ int isp_enter(uint32_t timeout_ms) {
     t0 = hal_ns();
     while (!lines_high()) {
         if (hal_ns() - t0 > lim) {
-            printf("D+ or D- stays low (check the pull-ups and wiring)\n");
+            printf(TR("D+ or D- stays low (check the pull-ups and wiring)\n", "D+ か D- が LOW のままです (プルアップと配線を確認してください)\n"));
             return 0;
         }
         hal_sleep_ms(1);
@@ -172,16 +173,18 @@ int isp_enter(uint32_t timeout_ms) {
     if (v != ISP_CHIP_ID) {
         hal_line_rel(g_p.dp);
         hal_line_rel(g_p.dm);
-        printf("no chip ID after %u tries (last value 0x%08X)\n", tries, v);
+        printf(TR("no chip ID after %u tries (last value 0x%08X)\n", "%u 回試してもチップ ID を取得できません (最後の値 0x%08X)\n"), tries, v);
         return 0;
     }
     v2 = isp_try(0x1Eu);
-    printf("chip ID 0x%02X (BR25) after %u tries, another ID (0x1E) 0x%02X\n", v, tries, v2);
+    printf(TR("chip ID 0x%02X (BR25) after %u tries, another ID (0x1E) 0x%02X\n", "チップ ID 0x%02X (BR25)、%u 回目で取得。もう 1 つの ID (0x1E) 0x%02X\n"), v, tries, v2);
     if (v2 != ISP_CHIP_ID2) {
         hal_line_rel(g_p.dp);
         hal_line_rel(g_p.dm);
-        printf("0x1E is not 0x%02X: the target is probably half powered through the pull-ups.\n"
-               "Turn the power off, wait, and run again\n", ISP_CHIP_ID2);
+        printf(TR("0x1E is not 0x%02X: the target is probably half powered through the pull-ups.\n"
+                  "Turn the power off, wait, and run again\n",
+                  "0x1E が 0x%02X ではありません: ターゲットがプルアップ経由で給電され、中途半端に動いている可能性があります。\n"
+                  "電源を切り、しばらく待ってからやり直してください\n"), ISP_CHIP_ID2);
         return 0;
     }
     return 1;
@@ -206,14 +209,14 @@ int isp_load_start(const uint8_t *prog, uint32_t len) {
         isp_send(&t, 0x12u << 11, 16);  // RAM の番地を進める
     }
     isp_send(&t, 0x19u << 11, 16);      // CPU を起動
-    printf("loader sent (%u bytes), longest clock stretch %u us\n", len, g_late_max / 1000u);
+    printf(TR("loader sent (%u bytes), longest clock stretch %u us\n", "ローダを送信しました (%u バイト)。クロックの最大の引き延ばし %u us\n"), len, g_late_max / 1000u);
     hal_line_rel(g_p.dm);
     // 0x19 の最後のビットは 0 なので、放した直後の D- はまだ LOW のことがある (4.7k ohm と線の容量。
     // 2026/12/29 の Pi では、0 クロックで「動き出した」と誤った)。1 周期待ち、HIGH に戻ったのを確かめてから数える
     half_wait(&t);
     half_wait(&t);
     if (!hal_line(g_p.dm)) {
-        printf("D- does not go high after releasing it (check the D- pull-up)\n");
+        printf(TR("D- does not go high after releasing it (check the D- pull-up)\n", "D- を解放しても HIGH になりません (D- のプルアップを確認してください)\n"));
         return 0;
     }
     // 0x19 のあとはクロックが要る。ローダが MODE_CON を戻して D- を LOW にするまで出す
@@ -228,10 +231,10 @@ int isp_load_start(const uint8_t *prog, uint32_t len) {
     hal_line_rel(g_p.dp);               // ここからローダの通信 (D+ のアイドルは HIGH)
     hal_sleep_ms(1);
     if (hal_line(g_p.dm)) {
-        printf("loader not running (D- stays high after %u clocks)\n", i);
+        printf(TR("loader not running (D- stays high after %u clocks)\n", "ローダが動作していません (%u クロック後も D- が HIGH のままです)\n"), i);
         return 0;
     }
-    printf("loader started after %u clocks\n", i);
+    printf(TR("loader started after %u clocks\n", "%u クロック後にローダが起動しました\n"), i);
     return 1;
 }
 

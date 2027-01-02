@@ -17,6 +17,7 @@
 #include <string.h>
 #include "serial.h"
 #include "mon.h"
+#include "../../pi/lang.h"
 
 FILE *g_log = NULL;
 
@@ -96,7 +97,7 @@ int mon_connect(const char *port, unsigned int wait_s, char *used, size_t size) 
             Sleep(300);
         }
         if (GetTickCount64() - t0 > (ULONGLONG)wait_s * 1000u) {
-            fprintf(stderr, "[ERROR] no COM port appeared in %u s\n", wait_s);
+            fprintf(stderr, TR("[ERROR] no COM port appeared in %u s\n", "[ERROR] %u 秒以内に COM ポートが見つかりませんでした\n"), wait_s);
             return 0;
         }
     }
@@ -104,7 +105,7 @@ int mon_connect(const char *port, unsigned int wait_s, char *used, size_t size) 
     // 2. 開く。現れた直後は開けないことがあるので、10 秒まで 20ms ごとに開き直す
     while (!ser_open(used)) {
         if (GetTickCount64() - tf > 10000u) {
-            fprintf(stderr, "[ERROR] cannot open %s\n", used);
+            fprintf(stderr, TR("[ERROR] cannot open %s\n", "[ERROR] %s を開けません\n"), used);
             return 0;
         }
         Sleep(20);
@@ -128,11 +129,11 @@ int mon_connect(const char *port, unsigned int wait_s, char *used, size_t size) 
         }
     }
     if (!ok) {
-        fprintf(stderr, "[ERROR] the monitor did not answer MON on %s (it waits only about 3 s after power-on)\n", used);
+        fprintf(stderr, TR("[ERROR] the monitor did not answer MON on %s (it waits only about 3 s after power-on)\n", "[ERROR] %s のモニタが MON に応答しませんでした (モニタが待つのは電源投入後の約 3 秒だけです)\n"), used);
         ser_close();
         return 0;
     }
-    printf("[INFO] connected to %s, MON ok %u ms after the port appeared\n", used, (unsigned int)(GetTickCount64() - tf));
+    printf(TR("[INFO] connected to %s, MON ok %u ms after the port appeared\n", "[INFO] %s に接続しました。ポートが確認できてから %u ms で MON ok\n"), used, (unsigned int)(GetTickCount64() - tf));
     // 重ねて送った "MON" への答えが遅れて届くことがあるので、200ms の間に来た行は捨てる
     {
         ULONGLONG ts = GetTickCount64();
@@ -157,7 +158,7 @@ int mon_cmd(const char *cmd, char *resp, size_t size, unsigned int timeout_ms) {
     snprintf(out, sizeof(out), "%s\r", cmd);
     log_line("> ", cmd);
     if (!ser_write(out, strlen(out))) {
-        fprintf(stderr, "[ERROR] write to the port failed\n");
+        fprintf(stderr, TR("[ERROR] write to the port failed\n", "[ERROR] ポートへの書き込みに失敗しました\n"));
         return 0;
     }
     t0 = GetTickCount64();
@@ -183,7 +184,7 @@ int mon_cmd(const char *cmd, char *resp, size_t size, unsigned int timeout_ms) {
         }
         // ほかの行 ("MON ok" の残りなど) は読み捨てる
     }
-    snprintf(resp, size, "(no answer)");
+    snprintf(resp, size, "%s", TR("(no answer)", "(応答なし)"));
     log_line("# ", "no answer");
     return 0;
 }
@@ -230,57 +231,54 @@ int mon_crc(unsigned int adr, unsigned int len, unsigned int *crc) {
 
     snprintf(cmd, sizeof(cmd), "C %X %X", adr, len);
     if (!mon_cmd(cmd, r, sizeof(r), 5000)) {
-        fprintf(stderr, "[ERROR] %s -> %s\n", cmd, r);
+        fprintf(stderr, TR("[ERROR] %s -> %s\n", "[ERROR] %s -> %s\n"), cmd, r);
         return 0;
     }
     if (sscanf(r, "C %x %x %x", &a, &n, crc) != 3 || a != adr || n != len) {
-        fprintf(stderr, "[ERROR] %s -> %s\n", cmd, r);
+        fprintf(stderr, TR("[ERROR] %s -> %s\n", "[ERROR] %s -> %s\n"), cmd, r);
         return 0;
     }
     return 1;
 }
 
-int mon_read(unsigned int adr, unsigned int len, uint8_t *buf, int progress) {
+// 1 回の R で読む大きさ (2027/01/02)。Windows の usbser.sys は、アプリが受け取らない間に 16KB までしか溜めず、
+// それを超えて届いたパケットを捨てる (SetupComm で大きくしても増えない。VBPC_SLOW_US=40000 の試験で 16384 バイトで抜けた)。
+// 256 バイトの読み出しは文字にすると 613 文字 (D の行 75 文字 x 8 と B の行 13 文字) なので、4KB は約 9.8KB になり、
+// PC が途中で何十 ms 止まっても 16KB を超えない。モニタは命令を受けるまで送らないので、R と R の間は溜まらない
+#define RD_CHUNK  0x1000u
+#define RD_RETRY  3u        // 1 つの R の誤りでやり直す回数
+
+// R を 1 回送って len バイト (RD_CHUNK 以下) を受ける。1 = 読めた、0 = 行の誤りか時間切れ (やり直せる)、
+// -1 = やり直しても無駄な誤り (モニタの "E" の答え、書けない、メモリ不足)
+static int mon_read_chunk(unsigned int adr, unsigned int len, uint8_t *buf) {
     char cmd[64], line[256];
     unsigned int nch = len / 32u, got = 0, blocks = 0;
-    unsigned char *seen;
-    ULONGLONG t0 = GetTickCount64();
+    unsigned char seen[RD_CHUNK / 32u];
 
-    if ((adr % PAGE) != 0 || (len % PAGE) != 0 || len == 0 || adr + len > FLASH_SIZE) {
-        fprintf(stderr, "[ERROR] read range must be in 0x100 units inside 512KB\n");
-        return 0;
-    }
-    seen = calloc(nch, 1);
-    if (seen == NULL) {
-        return 0;
-    }
+    memset(seen, 0, sizeof(seen));
     snprintf(cmd, sizeof(cmd), "R %X %X", adr, len);
     log_line("> ", cmd);
     snprintf(line, sizeof(line), "%s\r", cmd);
     if (!ser_write(line, strlen(line))) {
-        free(seen);
-        return 0;
+        return -1;
     }
     for (;;) {
         int r = ser_readline(line, sizeof(line), 3000);
         unsigned int a, v;
         if (r <= 0) {
-            fprintf(stderr, "[ERROR] read timed out at 0x%05X\n", adr + got * 32u);
-            free(seen);
+            fprintf(stderr, TR("[WARN] read timed out at 0x%05X\n", "[WARN] 0x%05X で読み出しがタイムアウトしました\n"), adr + got * 32u);
             return 0;
         }
         if (line[0] == 'D' && line[1] == ' ') {
             int i;
             // "D <6 桁> <64 桁>" (D の行はログに書かない。512KB で 16384 行になるため)
             if (strlen(line) != 73 || !hexn(line + 2, 6, &a) || a < adr || a >= adr + len || ((a - adr) % 32u) != 0) {
-                fprintf(stderr, "[ERROR] bad data line [%s]\n", line);
-                free(seen);
+                fprintf(stderr, TR("[WARN] bad data line [%s]\n", "[WARN] データ行が正しくありません [%s]\n"), line);
                 return 0;
             }
             for (i = 0; i < 32; i++) {
                 if (!hexn(line + 9 + 2 * i, 2, &v)) {
-                    fprintf(stderr, "[ERROR] bad data line [%s]\n", line);
-                    free(seen);
+                    fprintf(stderr, TR("[WARN] bad data line [%s]\n", "[WARN] データ行が正しくありません [%s]\n"), line);
                     return 0;
                 }
                 buf[a - adr + (unsigned int)i] = (uint8_t)v;
@@ -292,37 +290,72 @@ int mon_read(unsigned int adr, unsigned int len, uint8_t *buf, int progress) {
         } else if (line[0] == 'B' && line[1] == ' ') {
             if (strstr(line, " OK") == NULL) {
                 log_line("", line);
-                fprintf(stderr, "[ERROR] %s\n", line);
-                free(seen);
-                return 0;
+                fprintf(stderr, TR("[ERROR] %s\n", "[ERROR] %s\n"), line);
+                return -1;
             }
             blocks++;
-            if (progress && (blocks % 256u) == 0) {
-                printf("[INFO] read 0x%05X / 0x%05X\r", blocks * PAGE, len);
-                fflush(stdout);
-            }
         } else if (strncmp(line, "read done", 9) == 0) {
             log_line("", line);
             break;
         } else {
             log_line("", line);
             if (line[0] == 'E' && line[1] == ' ') {
-                fprintf(stderr, "[ERROR] %s -> %s\n", cmd, line);
-                free(seen);
-                return 0;
+                fprintf(stderr, TR("[ERROR] %s -> %s\n", "[ERROR] %s -> %s\n"), cmd, line);
+                return -1;
             }
         }
     }
-    free(seen);
-    if (progress) {
-        printf("\n");
-    }
     if (got != nch || blocks != len / PAGE) {
-        fprintf(stderr, "[ERROR] read incomplete: %u of %u lines, %u blocks\n", got, nch, blocks);
+        fprintf(stderr, TR("[WARN] read incomplete at 0x%05X: %u of %u lines, %u blocks\n", "[WARN] 0x%05X の読み出しが不完全です: %u / %u 行、%u ブロック\n"), adr, got, nch, blocks);
         return 0;
     }
+    return 1;
+}
+
+// 誤りのあと、モニタがまだ送っている残り (R の途中の行) を捨てる。100 ms 何も来なければ終わり (4KB の残りは約 20 ms で届く)
+static void drain_input(void) {
+    char t[4096];
+    ULONGLONG t0 = GetTickCount64();
+
+    while (ser_read(t, sizeof(t), 100) > 0 && GetTickCount64() - t0 < 5000) {
+    }
+    ser_flush_input();
+}
+
+// adr から len バイトを読む。RD_CHUNK ずつ R を送り、誤った R はそこだけ RD_RETRY 回までやり直す
+int mon_read(unsigned int adr, unsigned int len, uint8_t *buf, int progress) {
+    unsigned int k, retries = 0;
+    ULONGLONG t0 = GetTickCount64();
+
+    if ((adr % PAGE) != 0 || (len % PAGE) != 0 || len == 0 || adr + len > FLASH_SIZE) {
+        fprintf(stderr, TR("[ERROR] read range must be in 0x100 units inside 512KB\n", "[ERROR] 読み出しの範囲は 512KB の中で 0x100 単位で指定してください\n"));
+        return 0;
+    }
+    for (k = 0; k < len; ) {
+        unsigned int m = len - k > RD_CHUNK ? RD_CHUNK : len - k;
+        int r = mon_read_chunk(adr + k, m, buf + k);
+        if (r < 0) {
+            return 0;
+        }
+        if (r == 0) {
+            drain_input();
+            if (++retries > RD_RETRY) {
+                fprintf(stderr, TR("[ERROR] read failed at 0x%05X after %u retries\n", "[ERROR] 0x%05X の読み出しが %u 回の再試行でも失敗しました\n"), adr + k, RD_RETRY);
+                return 0;
+            }
+            fprintf(stderr, TR("[INFO] retry the read at 0x%05X (%u)\n", "[INFO] 0x%05X を再度読み出します (%u)\n"), adr + k, retries);
+            continue;
+        }
+        retries = 0;
+        k += m;
+        // 進み具合は R と R の間に出す (モニタは送っていないので、表示で止まっても取りこぼさない)
+        if (progress && (k % 0x10000u) == 0) {
+            printf(TR("[INFO] read 0x%05X / 0x%05X\r", "[INFO] 読み出し中 0x%05X / 0x%05X\r"), k, len);
+            fflush(stdout);
+        }
+    }
     if (progress) {
-        printf("[INFO] read 0x%05X bytes in %u ms\n", len, (unsigned int)(GetTickCount64() - t0));
+        printf(TR("\n[INFO] read 0x%05X bytes in %u ms\n", "\n[INFO] 0x%05X バイトを %u ms で読み出しました\n"), len, (unsigned int)(GetTickCount64() - t0));
     }
     return 1;
 }
@@ -333,7 +366,7 @@ int mon_erase(unsigned int adr) {
 
     snprintf(cmd, sizeof(cmd), "S %X", adr);
     if (!mon_cmd(cmd, r, sizeof(r), 5000) || sscanf(r, "S %x %31s", &a, res) != 2 || a != adr || strcmp(res, "ok") != 0) {
-        fprintf(stderr, "[ERROR] %s -> %s\n", cmd, r);
+        fprintf(stderr, TR("[ERROR] %s -> %s\n", "[ERROR] %s -> %s\n"), cmd, r);
         return 0;
     }
     return 1;
@@ -361,14 +394,14 @@ int mon_prog_page(unsigned int adr, const uint8_t *data) {
         }
         snprintf(exp, sizeof(exp), "L %02X 20", q * 32u);
         if (!mon_cmd(cmd, r, sizeof(r), 3000) || strcmp(r, exp) != 0) {
-            fprintf(stderr, "[ERROR] load at 0x%05X+%02X -> %s\n", adr, q * 32u, r);
+            fprintf(stderr, TR("[ERROR] load at 0x%05X+%02X -> %s\n", "[ERROR] 0x%05X+%02X の転送 -> %s\n"), adr, q * 32u, r);
             return 0;
         }
     }
     // 緩衝の CRC を付けて書かせる (モニタは CRC を確かめ、書いたあと読み返して比べる)
     snprintf(cmd, sizeof(cmd), "P %X %04X", adr, crc16(data, PAGE));
     if (!mon_cmd(cmd, r, sizeof(r), 3000) || sscanf(r, "P %x %31s", &a, res) != 2 || a != adr || strcmp(res, "ok") != 0) {
-        fprintf(stderr, "[ERROR] %s -> %s\n", cmd, r);
+        fprintf(stderr, TR("[ERROR] %s -> %s\n", "[ERROR] %s -> %s\n"), cmd, r);
         return 0;
     }
     return 1;

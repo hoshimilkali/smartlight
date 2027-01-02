@@ -16,21 +16,24 @@
 PS C:\vb6816d> .\vbpc.exe status
 ```
 
-**表示** (画面に出る文字。数値は毎回、また個体ごとに違う):
+**表示** (画面に出る文字。数値は毎回、またターゲットごとに違う):
 
 ```text
-[INFO] connected to COM6, MON ok 45 ms after the port appeared
+[INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
 ```
 
 **操作** (本製品を手で扱う作業) は、太字の「操作」で示します。
 
+vbpc は、Windows の表示言語が日本語なら日本語で、それ以外では英語で表示します。日本語の Windows で英語にするには、先に `$env:VB_LANG="en"` を実行します (`$env:VB_LANG="ja"` で日本語)。
+
 ### 0.2 先に知っておくこと
 
-- **電源を 2 か所から同時に供給しないでください。** 第 2 部では PC の USB だけから供給します (本製品は Raspberry Pi の線から外す。2.7 節の手順 2 だけは、PC から外して Raspberry Pi から供給する)
-- **第 1 部で作った backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [2.7 節](#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) にあります
+- **電源を 2 か所から同時に供給しないでください。** 第 2 部では PC の USB だけから供給します (本製品は Raspberry Pi の線から外す)
+- **第 1 部で作った origin_<BTIF>.bin は、そのターゲットの購入時のファームウェアの唯一のバックアップです。** 作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [2.7 節](#27-購入時の状態に戻す-clone) にあります
 - 常駐のモニタ (PC から読み書きするための小さなプログラム) は、PC の USB につないだときに約 3 秒、PC からの接続を待ちます。そのあいだは音声を受け付けません
-- vbpc は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、2.8 節を読んでください
-- 個体識別番号: Flash の 0x7EF00 からの 10 バイト。個体ごとに違うので、控えのファイルの名前に使います (表示の中では BTIF と書かれます)
+- vbpc は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`何も書き込んでいません` や `[ERROR]` が出たら、2.8 節を読んでください
+- ターゲット: 書き込みや読み出しの対象の、1 つの本製品。ターゲットごとの違いを問わないときは「本製品」と書きます
+- BTIF: Flash の 0x7EF00 からの 10 バイト。ターゲットごとに違うので、バックアップファイルの名前に使います。この文書では 0123456789abcdef0123 と書きます
 
 ---
 
@@ -50,11 +53,11 @@ Windows 11 の PC を使います。次のファイルを PC に置きます。
 
 | ファイル | PC の置き場所 | 内容 |
 |---|---|---|
-| vbpc.exe | C:\vb6816d\ | USB で読み書きする道具 (ビルド済み) |
-| fw4.jlp | C:\vb6816d\ | 差分のファイル (第 1 部で使ったものと同じ) |
-| backup.bin | C:\vb6816d\unit1\ | 第 1 部の 1.5 節でコピーした、購入時のファームウェアの控え |
+| vbpc.exe | C:\vb6816d\ | USB で読み書きするツール (ビルド済み) |
+| b1_fw7.jlp | C:\vb6816d\ | 差分ファイル (第 1 部で使ったものと同じ) |
+| origin_<BTIF>.bin | C:\vb6816d\backup\ | 第 1 部の 1.5 節でコピーした、購入時のファームウェアのバックアップ |
 
-vbpc.exe と fw4.jlp は、GitHub のこのリポジトリから取ります。ブラウザで取るときは、リポジトリのページの「Code」ボタンから「Download ZIP」を選び、ZIP の中のフォルダの中身を C:\vb6816d に展開します。git で取るときは、次のようにします (`<リポジトリの URL>` は「Code」ボタンに表示される URL)。
+vbpc.exe と b1_fw7.jlp は、GitHub のこのリポジトリから取ります。ブラウザで取るときは、リポジトリのページの「Code」ボタンから「Download ZIP」を選び、ZIP の中のフォルダの中身を C:\vb6816d に展開します。git で取るときは、次のようにします (`<リポジトリの URL>` は「Code」ボタンに表示される URL)。
 
 ```powershell
 PS C:\> git clone <リポジトリの URL> C:\vb6816d
@@ -65,13 +68,18 @@ PS C:\> git clone <リポジトリの URL> C:\vb6816d
 **入力**:
 
 ```powershell
-PS C:\vb6816d> mkdir dump
+PS C:\vb6816d> mkdir backup
 PS C:\vb6816d> Unblock-File .\vbpc.exe
 ```
 
-dump フォルダがあると、vbpc は控えをその中に作ります。このあとのコマンドは、すべて C:\vb6816d で実行します。
+backup フォルダに origin_<BTIF>.bin を置きます。vbpc は、書く前のバックアップもこのフォルダに作ります。このあとのコマンドは、すべて C:\vb6816d で実行します。
 
-### 2.3 つないで状態を見る (status)
+| ファイル | 作られるとき | 内容 |
+|---|---|---|
+| backup\origin_<BTIF>.bin | 第 1 部の vbpi が作る (vbpc は作らない) | 購入時のファームウェア。patch と id で使う |
+| backup\backup_<BTIF>_<連番>.bin | flash、erase、patch、clone で書く前 (いちばん新しいバックアップか origin と同じ内容なら作らない) | 書く前の Flash の全体 |
+
+### 2.3 つないで状態を見る (status、id)
 
 **入力**:
 
@@ -84,54 +92,56 @@ PS C:\vb6816d> .\vbpc.exe status
 **表示** (成功。途中の行は省略):
 
 ```text
-[INFO] connected to COM6, MON ok 45 ms after the port appeared
-[INFO] monitor version 4, JEDEC 856013, SR1 00, SR2 00, 7 write windows
-[INFO] write window 1: 0x03000-0x03FFF (1 sectors)
-[INFO] protected 0x00000-0x00FFF header   flash header and uboot
-[INFO] the monitor resets the target 10 s after the port is closed (or run: vbpc reset)
+[INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
+[INFO] モニタのバージョン 7、JEDEC 856013、SR1 00、SR2 00、書き込み可能範囲 7 個
+[INFO] 書き込み可能範囲 1: 0x03000-0x03FFF (1 セクタ)
+[INFO] 保護セクタ 0x00000-0x00FFF header   Flash のヘッダと uboot
+[INFO] ポートを閉じてから 10 秒後に、モニタがターゲットをリセットします (すぐにリセットするには vbpc reset)
 ```
 
-`connected to COMn` が出れば成功です。`protected` は、モニタが書き替えを拒む範囲です。
+`COMn に接続しました` が出れば成功です。`保護セクタ` は、モニタが書き替えを拒む範囲です (2.9 節)。
 
-### 2.4 購入時のファームウェアを登録する (register)
+次に、 BTIF と、購入時のファームウェアのバックアップが見つかるかを確かめます。
 
-[第 1 部](guide-1-firstwrite.md) の 1.5 節でコピーした backup.bin を登録します。**ここでは本製品とは通信しません。** 個体ごとに一度だけ行います。
-
-**入力**:
+**入力** (10 秒以上待ち、起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\vbpc.exe register unit1\backup.bin fw4.jlp
+PS C:\vb6816d> .\vbpc.exe id
 ```
 
 **表示** (成功):
 
 ```text
-[INFO] patch fw4.jlp: 17 sectors
-[INFO] original firmware registered as dump\orig\0123456789abcdef0123.bin
+[INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
+[INFO] モニタのバージョン 7、JEDEC 856013、SR1 00、SR2 00、書き込み可能範囲 7 個
+[INFO] BTIF (0x7EF00、10 バイト): 0123456789abcdef0123
+[INFO] このターゲットの購入時のファームウェア: backup\origin_0123456789abcdef0123.bin
+[INFO] ポートを閉じてから 10 秒後に、モニタがターゲットをリセットします (すぐにリセットするには vbpc reset)
 ```
 
-- ファイルの名前は個体識別番号です。もう一度実行すると `is already registered with the same content` と出ます (これも成功)
-- `is not the original firmware of the patch (SHA-256 differs); not registered` が出たら、指定したファイルが購入時のファームウェアではありません。backup.bin を指定してください
+`購入時のファームウェアが見つかりません` と出たら、origin ファイルが backup に無いか、別のターゲットのものです。第 1 部の 1.5 節のファイルを backup に置いてください。
 
-登録しておくと、購入時のファームウェアに対する差分のファイル (例: fw4.jlp) を使って、`.\vbpc.exe patch fw4.jlp` で書き込みができるようになります。
-
-### 2.5 ファイルに読み出す (read)
+### 2.4 ファイルに読み出す (read)
 
 512KB をすべて読み出します (約 3 秒)。2 回読み、同じかを確かめます。
 
 **入力**:
 
 ```powershell
-PS C:\vb6816d> .\vbpc.exe read 0 0x80000 dump\unit1_a.bin
+PS C:\vb6816d> .\vbpc.exe read 0 0x80000 a.bin
 ```
 
 **操作**: 本製品を PC から抜いて、差し直します。
 
-**表示** (成功。途中の行は省略):
+**表示** (成功):
 
 ```text
-[INFO] read 0x80000 bytes in 2612 ms
-[INFO] 0x00000-0x7FFFF saved to dump\unit1_a.bin
+[INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
+[INFO] モニタのバージョン 7、JEDEC 856013、SR1 00、SR2 00、書き込み可能範囲 7 個
+[INFO] 読み出し中 0x80000 / 0x80000
+[INFO] 0x80000 バイトを 2781 ms で読み出しました
+[INFO] 0x00000-0x7FFFF を a.bin に保存しました
+[INFO] ポートを閉じてから 10 秒後に、モニタがターゲットをリセットします (すぐにリセットするには vbpc reset)
 ```
 
 **操作**: 10 秒以上待ちます。
@@ -139,231 +149,253 @@ PS C:\vb6816d> .\vbpc.exe read 0 0x80000 dump\unit1_a.bin
 **入力** (2 回目。起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\vbpc.exe read 0 0x80000 dump\unit1_b.bin
-PS C:\vb6816d> Get-FileHash dump\unit1_a.bin, dump\unit1_b.bin
+PS C:\vb6816d> .\vbpc.exe read 0 0x80000 b.bin
+PS C:\vb6816d> Get-FileHash a.bin, b.bin
 ```
 
 2 つの Hash が同じなら成功です。2 回の読み出しの間に本製品を音声で操作すると、設定を保存する領域が変わり、Hash が違うことがあります。
 
-### 2.6 ファイルを書き戻す (flash)
+### 2.5 ファイルを書き戻す (flash)
 
-vbpc は、ファイルといまの中身を 4KB ごとに比べ、違う所だけを書きます。まず、書かずに試します。
+vbpc は、ファイルといまの中身を 4KB ごとに比べ、違う所だけを書きます。まず、ドライラン (書かずに試す) をします。
 
 **入力** (起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\vbpc.exe flash --dry-run dump\unit1_a.bin
+PS C:\vb6816d> .\vbpc.exe flash --dry-run a.bin
 ```
 
 **表示** (読み出したあと何も変えていない場合):
 
 ```text
-[INFO] 0 sectors to write, 114 same, 14 protected and same, 0 protected and different
+[INFO] 512KB を読み出しています
+[INFO] 読み出し中 0x80000 / 0x80000
+[INFO] 0x80000 バイトを 2782 ms で読み出しました
+[INFO] 書き込むセクタ 0、同じ内容 114、保護セクタで同じ内容 14、保護セクタで異なる内容 0
 ```
 
-`0 protected and different` が目印です。0 でなければ、書かずに 2.8 節を見てください。
+`保護セクタで異なる内容 0` が目印です。0 でなければ、書かずに 2.8 節を見てください。
 
 **操作**: 10 秒以上待ちます。
 
 **入力** (起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\vbpc.exe flash dump\unit1_a.bin
+PS C:\vb6816d> .\vbpc.exe flash a.bin
 ```
 
-**表示** (違う所があった場合。無ければ `[INFO] nothing to write` と出て、これも成功):
+**表示** (違う所があった場合。無ければ `[INFO] 書き込むものはありません` と出て、これも成功):
 
 ```text
-[INFO] 2 sectors to write, 112 same, 14 protected and same, 0 protected and different
-[INFO] backup of 512KB saved to dump\vbpc_20270101_150102.bin
-[INFO] 0x4F000 written and verified, crc 1234 (1/2)
-[INFO] 0x50000 written and verified, crc 9ABC (2/2)
-[INFO] flash done: 2 sectors in 1320 ms
+[INFO] 書き込むセクタ 2、同じ内容 112、保護セクタで同じ内容 14、保護セクタで異なる内容 0
+[INFO] 512KB のバックアップを backup\backup_0123456789abcdef0123_0001.bin に保存しました
+[INFO] 0x4F000 を書き込み、確認しました。crc 1234 (1/2)
+[INFO] 0x50000 を書き込み、確認しました。crc 9ABC (2/2)
+[INFO] flash 完了: 2 セクタ、1320 ms
 ```
 
-- `flash done` が出れば成功です
-- 書く前の中身は dump\vbpc_<時刻>.bin に自動で残ります。戻すときは、このファイルを同じように flash します
+- `flash 完了` が出れば成功です (上の例の数と crc は説明のための値です)
+- 書く前の中身は backup\backup_<BTIF>_<連番>.bin に自動で残ります。戻すときは、このファイルを同じように flash します
 - 書いたファイルで本製品が正しく動かなくなっても、モニタは電源を入れるたびに約 3 秒現れるので、先に vbpc を起動しておけば書き戻せます
 
-### 2.7 購入時の状態に戻す (vbpc の flash と vbpi の restore)
+### 2.6 差分ファイルを書く (patch)
 
-第 1 部の 1.4 節で作った backup.bin を使い、次の 2 段階で購入時の中身に戻します。第 2 部の flash や patch で書いた部分も戻ります。
+新しい差分ファイル (.jlp) が公開されたら、patch で書きます。patch は、ターゲットのいまの中身ではなく、backup\origin_<BTIF>.bin に差分を当てた中身を書きます。
+そのため、それまでに flash などで何度書き替えたターゲットでも、差分ファイルのバージョンの中身になります。
 
-| 手順 | 道具 | 戻す所 |
-|---|---|---|
-| 1 | PC の vbpc (flash --force) | 守るセクタ (モニタが起動に使うセクタ) の外のすべて |
-| 2 | Raspberry Pi の vbpi (restore) | 第 1 部で書いた 17 セクタ。このうち守るセクタの 4 つ (0x04000、0x46000、0x60000、0x61000) は、手順 1 では戻らない |
+**入力** (起動したら本製品を差し直す。例は b1_fw7.jlp を書いたままのターゲット):
 
-- vbpc は守るセクタを書けないので、17 セクタのほかの守るセクタは、いつも購入時の中身のままです。そのため、2 つの手順で全部が戻ります
-- 順序を逆にはできません。手順 2 のあとは常駐のモニタが無くなり、vbpc で読み書きできなくなるためです
-- backup.bin は、その個体の check で作ったものを使います。別の個体の backup.bin では、手順 2 は何もせずに止まります
-- **手順 1 で別の個体の backup.bin を書かないでください。** vbpc は守るセクタの外の中身を確かめずに書きます
+```powershell
+PS C:\vb6816d> .\vbpc.exe patch --dry-run b1_fw7.jlp
+```
 
-#### 手順 1: 守るセクタの外を戻す (vbpc)
+**表示**:
 
-まず書かずに試します。
+```text
+[INFO] 差分ファイル b1_fw7.jlp: 17 セクタ
+[INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
+[INFO] 1 回目と 2 回目の読み出しが一致しました
+[INFO] このターゲットの購入時のファームウェア: backup\origin_0123456789abcdef0123.bin
+[INFO] ターゲットはすでに新しいファームウェアです
+[INFO] 書き込むセクタ 0、同じ内容 114、保護セクタで同じ内容 14、保護セクタで異なる内容 0
+```
+
+`--dry-run` を外すと書きます。動きは次のとおりです。
+
+1. 512KB を 2 回読み、 BTIF から backup\origin_<BTIF>.bin を探す (無ければ `このターゲットの購入時のファームウェアがありません` で止まる)
+2. origin ファイルが同じターゲットのものか、差分ファイルの購入時のファームウェアと同じかを確かめる (違えば止まる)
+3. 差分を当てた新しい中身を作る。設定の保存領域 (0x4F000-0x50FFF) と BTIF の領域は、ターゲットのいまの値を残す
+4. flash と同じように、違うセクタだけを書く。保護セクタが新しい中身と違えば止まる (`--force` は使えない)
+5. 512KB を読み直し、新しい中身になったかを確かめる (`Flash が新しいファームウェアになりました`)
+
+- 途中で止まったら、同じコマンドをもう一度実行します。残りのセクタだけを書きます
+- 前のバージョンに戻すには、前のバージョンの差分ファイルで patch を実行します
+- 差分ファイルが保護セクタ (常駐のモニタなど) を変えるときは、patch では書けません。そのときの手順は、差分ファイルと一緒に README に書きます
+
+### 2.7 購入時の状態に戻す (clone)
+
+第 1 部で作った origin_<BTIF>.bin を、Flash の全体に書き込みます。第 1 部の write、第 2 部の flash や patch で書いた部分も、常駐のモニタも、すべて購入時の中身に戻ります。
+
+- BTIF の領域 (0x7EF00-0x7FEFF) は、ターゲットのいまの値を残します
+- 保護セクタ (起動に使うセクタ) は、ほかのセクタをすべて書いたあとに書きます。その間に止まると本製品が起動しなくなるおそれがあるので、書く前に `CLONE` の入力を求めます
+- **別のターゲットの origin ファイルは書かないでください。** 設定の保存領域などがそのターゲットのものになります
+
+まずドライラン (書かずに試す) をします。
 
 **入力** (起動したら本製品を差し直す):
 
 ```powershell
-PS C:\vb6816d> .\vbpc.exe flash --force --dry-run unit1\backup.bin
+PS C:\vb6816d> .\vbpc.exe clone --dry-run backup\origin_0123456789abcdef0123.bin
 ```
 
-**表示** (fw4.jlp を書いたままの個体の例。数は個体と使い方で違う):
+**表示** (b1_fw7.jlp を書いたままのターゲットの例。途中の行は省略):
 
 ```text
-[WARN] 0x04000 main: protected, differs from the file (not written)
-[WARN] 0x46000 hook: protected, differs from the file (not written)
-[WARN] 0x60000 monitor: protected, differs from the file (not written)
-[WARN] 0x61000 monitor: protected, differs from the file (not written)
-[INFO] 13 sectors to write, 101 same, 10 protected and same, 4 protected and different
-[INFO] dry run: would write 0x10000 (crc C9CC -> A3FD)
+[INFO] 1 回目と 2 回目の読み出しが一致しました
+[INFO] ターゲットの BTIF: 0123456789abcdef0123
+[INFO] イメージの BTIF: 0123456789abcdef0123
+[INFO] BTIF (0x7EF00-0x7FEFF) はターゲットの値を保持します
+[INFO] 0x04000 main: 保護セクタ、内容が異なる (ほかのセクタのあとに書き込みます)
+[INFO] 0x46000 hook: 保護セクタ、内容が異なる (ほかのセクタのあとに書き込みます)
+[INFO] 0x60000 monitor: 保護セクタ、内容が異なる (ほかのセクタのあとに書き込みます)
+[INFO] 0x61000 monitor: 保護セクタ、内容が異なる (ほかのセクタのあとに書き込みます)
+[INFO] 書き込むセクタ 17、うち保護セクタ 4 (順序: 書き込み後にモニタがないため、アドレスの小さい方から)
+[INFO] ドライラン: 0x10000 を書き込む予定 (crc C9CC -> A3FD)
 (書くセクタの数だけ続く)
+[INFO] ドライラン: 保護セクタ 0x61000 monitor を書き込む予定 (crc 168D -> 0FE1)
 ```
 
-- `[WARN] ... protected, differs from the file (not written)` は、守るセクタなので書かない、という意味です。手順 2 で戻します
-- 設定の保存領域 (0x4F000、0x50000) は、音声で操作すると変わるので、書くセクタに入ることがあります
+設定の保存領域 (0x4F000、0x50000) は、音声で操作すると変わるので、書くセクタに入ることがあります。
 
 **操作**: 10 秒以上待ちます。
 
-**入力** (起動したら本製品を差し直す):
+**入力** (起動したら本製品を差し直す。途中で本製品を抜いたり、Ctrl+C で止めたりしないでください):
 
 ```powershell
-PS C:\vb6816d> .\vbpc.exe flash --force unit1\backup.bin
+PS C:\vb6816d> .\vbpc.exe clone backup\origin_0123456789abcdef0123.bin
 ```
 
-**表示** (途中の行は省略):
+**表示** (成功。途中の行は省略。`CLONE` は入力したもの):
 
 ```text
-[INFO] backup of 512KB saved to dump\vbpc_20270101_150102.bin
-[INFO] 0x10000 written and verified, crc A3FD (1/13)
+[INFO] 書き込むセクタ 17、うち保護セクタ 4 (順序: 書き込み後にモニタがないため、アドレスの小さい方から)
+[WARN] 保護セクタを 4 個書き込みます。途中で止まるとターゲットが起動しなくなるおそれがあり、
+       その場合は vbpi (Raspberry Pi) かドングルの ISP_WRITE でしか復旧できません。
+続行するには CLONE と入力して Enter を押してください (それ以外は中止): CLONE
+[INFO] 512KB のバックアップを backup\backup_0123456789abcdef0123_0001.bin に保存しました
+[INFO] 0x10000 を書き込み、確認しました。crc A3FD (1/17)
 (書くセクタの数だけ続く)
-[INFO] flash done: 13 sectors in 9000 ms
+[INFO] 全体の書き込みを許可しました
+[INFO] 0x04000 main を書き込み、確認しました。crc 370B (14/17)
+[INFO] 0x46000 hook を書き込み、確認しました。crc F321 (15/17)
+[INFO] 0x60000 monitor を書き込み、確認しました。crc 0FE1 (16/17)
+[INFO] 0x61000 monitor を書き込み、確認しました。crc 0FE1 (17/17)
+[INFO] 全体の書き込みを禁止に戻しました
+[INFO] 書き込み完了: 17 セクタ、2000 ms
+[INFO] 確認のため 512KB を読み出しています
+[INFO] 読み出し中 0x80000 / 0x80000
+[INFO] 0x80000 バイトを 2797 ms で読み出しました
+[INFO] Flash の全体がイメージ (ターゲットの BTIF を入れたもの)と一致しました
 ```
 
-`flash done` が出れば成功です。このあと本製品は、モニタと購入時のアプリで起動します (追加の音声には反応しない)。
+`Flash の全体がイメージ ... と一致しました` が出れば成功です。10 秒後に本製品は購入時のファームウェアで起動します。
 
-- 表示の例の数と時間は、説明のための値です (この手順は実機で未確認)
-- vbpc で接続できないとき (モニタが動かないとき) は、手順 1 を飛ばして手順 2 だけを行います。第 2 部で書いた部分は戻りませんが、第 1 部で書いた 17 セクタは戻ります
-
-#### 手順 2: 残りを戻す (vbpi)
-
-**操作**: 本製品を PC から外し、[第 1 部の 1.1 節](guide-1-firstwrite.md#11-配線) のとおり Raspberry Pi につなぎ、スイッチを切っておきます。Raspberry Pi の unit1/backup.bin が無くなっていたら、PC の C:\vb6816d\unit1\backup.bin を Raspberry Pi の ~/vb6816d/unit1/ に戻します。
-
-**入力** (Raspberry Pi の端末。まず書かずに試す):
-
-```sh
-$ cd ~/vb6816d
-$ sudo ./vbpi --backup-dir unit1 --dry-run restore fw4.jlp unit1/backup.bin | tee unit1/restore_dry.log
-```
-
-**表示** (手順 1 のあとの例。途中の行は省略):
-
-```text
-0x04000: dry run, would write (crc B2DD -> 370B)
-0x10000: same as the backup
-(全部で 17 行)
-dry run: 4 sectors would be restored
-```
-
-**入力** (戻す。途中でスイッチを切ったり、Ctrl+C で止めたりしないでください):
-
-```sh
-$ sudo ./vbpi --backup-dir unit1 restore fw4.jlp unit1/backup.bin | tee unit1/restore.log
-```
-
-**表示** (成功。途中の行は省略):
-
-```text
-0x04000: ................. written and verified (crc 370B)
-(全部で 17 行)
-4 sectors restored
-verify: ................................ 512KB in 37800 ms
-verify: 128 sectors match
-reset sent; the app starts
-```
-
-どちらのコマンドでも、[第 1 部の 1.4 節](guide-1-firstwrite.md#14-読むだけで確かめる-check約-75-秒) と同じ 1.-5. の順でスイッチを操作します。`sectors restored` と `verify: 128 sectors match` が出れば成功です。
-`sectors restored` のあと、書いた結果を確かめるために 512KB をもう一度読みます (`verify:` の行)。全部が購入時に空だったセクタ (0x60000、0x61000) は、消去だけなので `.` が 1 つです。
-
-- 時間は、読み出し 2 回と verify の 1 回が大半で、第 1 部の write と同じくらいか、それより短い見込みです (未計測)。やり直しが多いと長くなるので、中断せずに待ってください
-- 手順 1 を飛ばしたときは、17 セクタすべてを書くので `17 sectors restored` になります
-
-戻したあとの本製品は、購入時と同じく追加の音声に反応せず、PC の USB につないでも COM ポートやキーボードになりません。
-
-| 表示 | 意味 |
-|---|---|
-| `unit1/backup.bin is not an original image, nothing done` | backup.bin が購入時のファームウェアではない。何もしていない |
-| `the VM or BTIF differs from unit1/backup.bin (another unit?), nothing done` | 別の個体の backup.bin。何もしていない |
-| `0x.....: same as the backup` | そのセクタはもう購入時の中身 (書かない) |
+- 戻したあとの本製品は、購入時と同じく追加の音声に反応せず、PC の USB につないでも LED が点滅せず、COM ポートやキーボードになりません (vbpc も使えなくなる)
+- もう一度改造するときは、[第 1 部](guide-1-firstwrite.md) の 1.4 節の check から行います (origin ファイルはそのまま使われる)
+- 保護セクタの書き込みに失敗したときは、`再試行するには RETRY と入力して Enter を押してください` が出ます。本製品を抜かずに `RETRY` と入力してください
+- `--yes` を付けると、`CLONE` と `RETRY` の入力を省きます (失敗したときは 1 秒ごとに再試行し続け、Ctrl+C で止まる)
+- vbpc で接続できないとき (モニタが動かないとき) は、2.8 節の「Raspberry Pi で戻す」を見てください
 
 ### 2.8 困ったとき
 
 | 表示、症状 | 原因 | 対処 |
 |---|---|---|
 | vbpc.exe を起動できない | ダウンロードしたファイルのブロック | `Unblock-File .\vbpc.exe` |
-| `[ERROR] no COM port appeared in 90 s` | 本製品を差し直していない。第 1 部の 1.0 節の配線の誤り。USB ハブを通している | vbpc を起動したあとに差し直す。PC に直接差す |
+| `[ERROR] 90 秒以内に COM ポートが見つかりませんでした` | 本製品を差し直していない。第 1 部の 1.0 節の配線の誤り。USB ハブを通している | vbpc を起動したあとに差し直す。PC に直接差す |
 | 「不明な USB デバイス (デバイス記述子要求の失敗)」 | Raspberry Pi の線が残っている。DP+ と DP- が逆 | Raspberry Pi の線を外す。[第 1 部](guide-1-firstwrite.md) の 1.0 節の配線を確かめる |
-| 差しても LED が点滅しない | USB がつながっていない (第 1 部の 1.0 節の配線の誤り、USB ハブ)。fw2.jlp を書いた個体 (点滅しない版) | PC に直接差す。fw2.jlp の個体は README の手順で fw4.jlp にする |
+| 差しても LED が点滅しない | USB がつながっていない (第 1 部の 1.0 節の配線の誤り、USB ハブ)。fw2.jlp を書いたターゲット (点滅しないバージョン) | PC に直接差す。fw2.jlp のターゲットは README の手順で b1_fw7.jlp にする |
 | 点滅するが、デバイス マネージャーに何も出ず、vbpc もつながらない | USB 3 の青いポートに直接差した (本製品の差し込み部は基板の縁の形で、相性が悪いことがある) | 延長ケーブルを通して差す。または黒い (USB 2.0) ポートに差す |
-| 点滅のあと消えたままで、音声に反応しない | fw3.jlp を書いた個体で、PC との接続が成り立たなかった | 差し直す (上の行の対処)。README の手順で fw4.jlp にする |
-| `[ERROR] the monitor did not answer MON on COMn` | 接続が遅れた | vbpc を起動してから、もう一度差し直す |
-| `[ERROR] cannot open COMn` | ほかのソフトがポートを開いている | ほかのソフトを閉じる |
-| `protected, differs from the file (not written)` と `nothing written` | 別の個体のファイルを書こうとした | その個体から読み出したファイルを使う |
-| `[ERROR] no original firmware for this unit` | 登録していない。または別のフォルダで実行した | 2.4 節の register を、同じフォルダで行う |
-| `[ERROR] read timed out`、`read back differs` | USB の接続が不安定 | PC に直接差し、同じコマンドをもう一度実行する |
+| 点滅のあと消えたままで、音声に反応しない | fw3.jlp を書いたターゲットで、PC との接続が成り立たなかった | 差し直す (上の行の対処)。README の手順で b1_fw7.jlp にする |
+| `[ERROR] COMn のモニタが MON に応答しませんでした` | 接続が遅れた | vbpc を起動してから、もう一度差し直す |
+| `[ERROR] COMn を開けません` | ほかのソフトがポートを開いている | ほかのソフトを閉じる |
+| `保護セクタの内容がファイルと異なります (書き込みません)` と `何も書き込んでいません` | 別のターゲットのファイルを flash しようとした | そのターゲットから読み出したファイルを使う |
+| `[ERROR] このターゲットの購入時のファームウェアがありません` | backup に origin ファイルが無い。または別のフォルダで実行した | 第 1 部の origin ファイルを C:\vb6816d\backup に置き、C:\vb6816d で実行する |
+| `[ERROR] ... はほかのターゲットのものです (BTIF が一致しません)` | 別のターゲットの origin ファイルを指定した | そのターゲットの origin ファイルを使う |
+| `[ERROR] コマンド U のあるモニタのバージョン 7 以上が必要です` | fw4.jlp 以前を書いたターゲットで clone を実行した | README の手順で b1_fw7.jlp にする |
+| `[WARN] 0x... で読み出しがタイムアウトしました`、`読み直した内容が一致しません` | USB の接続が不安定 | PC に直接差し、同じコマンドをもう一度実行する |
+| `[ERROR] ... はデクリプト済みのイメージです。書き込むには --plain を付けるか、...` | decrypt の出力をそのまま書こうとした | 平文を直して書くときは `--plain` を付ける (2.10 節) |
 | 話しかけたら、ウィンドウに英字が入力された | キーボードの機能が有効になっている (「キーボード」と似た音声でも有効になることがある) | 「スマートライト」のあと「キーボード無効」と言う。または電源を入れ直す |
 
+**Raspberry Pi で戻す**: clone の途中で止まった、または書いたファイルのせいでモニタが動かず vbpc が使えないときは、[第 1 部の 1.1 節](guide-1-firstwrite.md#11-配線) のとおり本製品を Raspberry Pi につなぎ、次を実行します。スイッチは [第 1 部の 1.4 節](guide-1-firstwrite.md#14-読むだけで確かめる-check約-75-秒) と同じ順で操作します。vbpi は ISP で書くので、モニタが動かなくても書けます。
 
-### 2.9 命令とオプションの一覧
+```sh
+$ cd ~/vb6816d
+$ sudo ./vbpi --dry-run clone backup/origin_0123456789abcdef0123.bin
+$ sudo ./vbpi clone backup/origin_0123456789abcdef0123.bin
+```
 
-`.\vbpc.exe --help` でも、命令とオプションの一覧 (英語) が表示されます。どの命令も、先に vbpc を起動してから本製品を差します (register だけは本製品につながない)。
+- clone は CLONE の入力を求めます (`--yes` で省ける)。 BTIF はターゲットのいまの値を残します
+- 購入時の状態に戻ったら、もう一度改造するときは第 1 部の check から行います。origin ファイルの代わりに backup_<BTIF>_<連番>.bin (書く前のバックアップ) を書けば、その時点の中身に戻せます
 
-**命令**
+### 2.9 コマンドとオプションの一覧
 
-| 命令 | 動作 |
+`.\vbpc.exe --help` でも、コマンドとオプションの一覧が表示されます。どのコマンドも、先に vbpc を起動してから本製品を差します (decrypt、encrypt、register は本製品につながない)。
+
+**コマンド**
+
+| コマンド | 動作 |
 |---|---|
-| `status` | モニタの版、Flash の ID、状態レジスタ、書いてよい範囲、守るセクタの名前を表示する (2.3 節) |
-| `dump <番地> <長さ>` | Flash の中身を 16 進と文字で画面に表示する |
-| `read <番地> <長さ> <ファイル>` | Flash の中身をファイルに保存する (2.5 節)。拡張子で形式を選ぶ: .bin、.hex (Intel HEX)、.srec (S-record)。512KB で約 3 秒 |
-| `flash <ファイル>` | ファイルといまの中身を 4KB ごとに比べ、違う所だけを消去して書く (2.6 節)。.bin、.hex、.srec |
-| `verify <ファイル>` | Flash とファイルを比べ、違う 4KB の番地を表示する (書かない) |
-| `erase --address <番地> --length <長さ>` | 4KB 単位で消去する (中身は 0xFF になる) |
-| `register <backup.bin> <差分.jlp>` | 購入時のファームウェアの控えを確かめて登録する (2.4 節)。本製品にはつながない |
-| `patch <差分.jlp>` | 登録した購入時のファームウェアに差分を当てて書く (下の「patch の動き」) |
+| `status` | モニタのバージョン、Flash の ID、ステータスレジスタ、書き込み可能範囲、保護セクタの名前を表示する (2.3 節) |
+| `id` | BTIF と、購入時のファームウェアのバックアップが見つかるかを表示する (2.3 節) |
+| `dump <アドレス> <長さ>` | Flash の中身を 16 進と文字で画面に表示する |
+| `read <アドレス> <長さ> <ファイル>` | Flash の中身をファイルに保存する (2.4 節)。拡張子で形式を選ぶ: .bin、.hex (Intel HEX)、.srec (S-record)。512KB で約 3 秒 |
+| `flash <ファイル>` | ファイルといまの中身を 4KB ごとに比べ、違う所だけを消去して書く (2.5 節)。.bin、.hex、.srec |
+| `verify <ファイル>` | Flash とファイルを比べ、違う 4KB のアドレスを表示する (書かない) |
+| `erase --address <アドレス> --length <長さ>` | 4KB 単位で消去する (中身は 0xFF になる) |
+| `patch <差分.jlp>` | 購入時のファームウェアのバックアップに差分を当てて書く (2.6 節) |
+| `clone <イメージ.bin>` | 512KB のイメージを、保護セクタも含めて全体に書く (2.7 節)。モニタのバージョン 7 以上 |
+| `decrypt <イメージ.bin> <出力.bin>` | 512KB のイメージをデクリプトする (本製品につながない)。出力はそのままでは書き戻せない |
+| `encrypt <平文.bin> <出力.bin>` | decrypt の出力 (平文) をエンクリプトする (本製品につながない)。エンクリプトしたあとデクリプトし直し、元の平文に戻ることを確かめる。出力は flash や clone で書ける |
+| `register <origin.bin> <差分.jlp>` | 購入時のファームウェアを dump\orig\<BTIF>.bin にも登録する (本製品につながない。普段は不要) |
 | `reset` | 本製品をリセットする (普段どおり起動する) |
-| `term` | モニタと 1 行ずつ対話する (Enter で送る、Ctrl+] で終わる)。モニタの命令は公開していないので、普段は使わない |
+| `term` | モニタと 1 行ずつ対話する (Enter で送る、Ctrl+] で終わる)。モニタのコマンドは公開していないので、普段は使わない |
 
-番地と長さは 10 進か、0x で始まる 16 進で書きます (例: `read 0x7D000 0x1000 part.bin`)。
+アドレスと長さは 10 進か、0x で始まる 16 進で書きます (例: `read 0x7D000 0x1000 part.bin`)。
 
-**オプション** (命令の前か後ろに付ける)
+**オプション** (コマンドの前か後ろに付ける)
 
 | オプション | 内容 | 既定 |
 |---|---|---|
 | `--port COMn` | COM ポートの名前を指定する | 自動で探す (VID 1209、PID 0002) |
 | `--wait <秒>` | COM ポートが現れるのを待つ時間 | 90 |
 | `--log <ファイル>` | モニタとのやりとりをファイルに記録する | |
-| `--address <番地>` | .bin を置く番地 (flash、verify)、消去の始め (erase)。.hex と .srec は番地を持つので付けない | 0 |
+| `--address <アドレス>` | .bin を置くアドレス (flash、verify)、消去の始め (erase)。.hex と .srec はアドレスを持つので付けない | 0 |
 | `--length <長さ>` | 消去の長さ (erase) | |
 | `--format <形式>` | bin、hex、srec のどれか | ファイルの名前の拡張子から |
-| `--backup <ファイル>` | 書く前の 512KB の控えの置き場所 (flash、erase、patch) | dump\vbpc_<時刻>.bin |
-| `--dry-run` | 書くセクタを表示するだけで、書かない (flash、erase、patch) | |
-| `--all` | 同じ中身のセクタも書く (flash)。消去済みのセクタも消去する (erase) | |
-| `--force` | 守るセクタがファイルと違っても進む (flash)。守るセクタは書かない (2.7 節) | |
+| `--backup-dir <フォルダ>` | 書く前の 512KB のバックアップと、origin ファイルを探すフォルダ | backup |
+| `--dry-run` | 書くセクタを表示するだけで、書かない (flash、erase、patch、clone) | |
+| `--all` | 同じ中身のセクタも書く (flash、clone)。消去済みのセクタも消去する (erase) | |
+| `--force` | 保護セクタがファイルと違っても進む (flash)。保護セクタは書かない | |
 | `--reset` | 終わりに本製品をリセットする | |
-| `--orig <ファイル>` | patch で、登録したものの代わりに使う購入時のファームウェア | dump\orig\<個体識別番号>.bin |
+| `--orig <ファイル>` | patch で、backup の origin ファイルの代わりに使う購入時のファームウェア | |
+| `--copy-btif` | clone で、イメージの BTIF も書く (ターゲットの BTIF がイメージのものになる) | |
+| `--unlock` | flash と erase で、保護セクタも書く (CLONE の代わりに UNLOCK の入力を求める)。モニタのバージョン 7 以上 | |
+| `--yes` | clone と --unlock で、CLONE、UNLOCK、RETRY の入力を省く | |
+| `--plain` | flash、clone、verify で、平文 (decrypt の出力を直したもの) の 512KB の .bin を、メモリ上でエンクリプトしてから使う | |
 
 `--reset` を付けなくても、vbpc がポートを閉じて 10 秒たつと、本製品は普段どおり起動します。
 
 **vbpc が守ること**
 
-- 書く前 (flash、erase、patch) に 512KB を読み、dump\vbpc_<時刻>.bin に残す。戻すときは、そのファイルを flash する
-- 守るセクタ (起動してモニタに入るまでに使うセクタ) は書かず、消去もしない。モニタの側でも拒否する
-- flash で、守るセクタのいまの中身がファイルと違えば、何も書かずに止まる (`--force` なら知らせて、守るセクタを飛ばして進む)
-- 書いたセクタは読み直して照合する
-- Flash の状態レジスタに保護のビットが立っていれば知らせる (モニタは書かない)
+- 書く前 (flash、erase、patch、clone) に 512KB を読み、backup\backup_<BTIF>_<連番>.bin に残す (いちばん新しいバックアップか origin ファイルと同じなら作らない。バックアップを作れなければ何も書かない)
+- 保護セクタ (起動してモニタに入るまでに使うセクタ) は、clone と `--unlock` のほかは書かず、消去もしない。モニタの側でも拒否する
+- flash で、保護セクタのいまの中身がファイルと違えば、何も書かずに止まる (`--force` なら知らせて、保護セクタを飛ばして進む)
+- 書いたセクタは読み直して照合する。clone と patch は、終わりに 512KB を読んで全体を比べる
+- Flash のステータスレジスタに保護ビットが設定されていれば知らせる (モニタは書かない)
+- flash、clone、verify にデクリプト済みのイメージを `--plain` なしで渡されたら、何も書かずに止まる (平文をそのまま書くと本製品が起動しなくなるため)
+- ターゲットが期待と違って止まるときは、`[INFO] ターゲット: BTIF 0123456789abcdef0123、モニタのバージョン N (b1_fwN)` を表示する
 
-| 守るセクタ | 名前 (status の表示) |
+| 保護セクタ | 名前 (status の表示) |
 |---|---|
 | 0x00000-0x02FFF | header、config、boot-cb |
 | 0x04000-0x04FFF | main |
@@ -374,17 +406,28 @@ reset sent; the app starts
 | 0x60000-0x61FFF | monitor |
 | 0x7F000-0x7FFFF | key_mac |
 
-**patch の動き**
+### 2.10 平文のファームウェアを直して書く (decrypt、encrypt、--plain)
 
-patch は、本製品のいまの中身ではなく、PC に登録したその個体の購入時のファームウェア (2.4 節の register) に差分を当てて書きます。
-そのため、それまでに flash などで何度書き替えた個体でも、差分のファイルの版の中身になります。
+本製品の Flash の一部 (ヘッダ、uboot、アプリの領域) はエンクリプトされています。decrypt で平文にして中身を読み、直したものをエンクリプトして書き戻せます。
 
-1. 512KB を読み、個体識別番号から dump\orig\<個体識別番号>.bin を探す (無ければ `no original firmware for this unit` で止まる)
-2. 登録したファイルが同じ個体のものか、差分のファイルの購入時のファームウェアと同じかを確かめる (違えば止まる)
-3. 差分を当てた新しい中身を作る。設定の保存領域 (0x4F000-0x50FFF) と個体識別番号の領域は、本製品のいまの値を残す
-4. flash と同じように、違うセクタだけを書く。守るセクタが新しい中身と違えば止まる (`--force` は使えない)
-5. 512KB を読み直し、新しい中身になったかを確かめる
+```powershell
+PS C:\vb6816d> .\vbpc.exe read 0 0x80000 cur.bin
+PS C:\vb6816d> .\vbpc.exe decrypt cur.bin plain.bin
+(plain.bin をバイナリエディタなどで直す)
+PS C:\vb6816d> .\vbpc.exe flash --dry-run --plain plain.bin
+PS C:\vb6816d> .\vbpc.exe flash --plain plain.bin
+```
 
-- もう新しい中身なら `already has the new firmware` と出て、何も書きません
-- 途中で止まったら、同じ命令をもう一度実行します。残りのセクタだけを書きます
-- 前の版に戻すには、前の版の差分のファイルで patch を実行します
+**表示** (flash --dry-run --plain。直していないときの例):
+
+```text
+[INFO] plain.bin をメモリ上でエンクリプトしました (デクリプトして元の平文に戻ることを確認済み)
+[INFO] COM6 に接続しました。ポートが確認できてから 0 ms で MON ok
+[INFO] 書き込むセクタ 0、同じ内容 114、保護セクタで同じ内容 14、保護セクタで異なる内容 0
+```
+
+- `--plain` の代わりに、`.\vbpc.exe encrypt plain.bin new.bin` でエンクリプトしたファイルを作り、flash や clone で書いてもかまいません
+- エンクリプトでは、平文の一覧 (ヘッダ、uboot のバンク、アプリの領域の項目) から範囲と鍵を求めて、エンクリプトし直します。一覧の項目のヘッダの CRC が合わないとき (項目の大きさや並びを変えたとき) は止まります
+- 一覧の項目のデータの CRC は直しません。アプリ (app.bin) のデータの CRC が合わなくても起動することは確かめてありますが、uboot などほかの項目は未確認です
+- ヘッダや uboot (保護セクタ) を変えたときは、flash では書けません。clone か `--unlock` を使います (モニタのバージョン 7 以上)
+- 書く前のバックアップ (backup\backup_<BTIF>_<連番>.bin) は、いつもどおり作られます。動かなくなったら、先に vbpc を起動してバックアップを flash するか、2.8 節の「Raspberry Pi で戻す」で戻します

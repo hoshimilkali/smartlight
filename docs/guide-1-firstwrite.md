@@ -2,10 +2,10 @@
 
 ダイソーの「ボイスコントロールライト」(以下、本製品。使用しているマイコンは WANSON VB6816D) に、改造したファームウェアを書くまでの手順です。この改造で USB によるファームウェアの修正が可能になり、追加の音声に反応するようになります。
 
-| 部 | 内容 | 使う道具 | かかる時間 |
+| 部 | 内容 | 使うツール | かかる時間 |
 |---|---|---|---|
-| 1 (この文書) | Raspberry Pi で初回の書き込みをする (購入時のファームウェアの控えも作る) | vbpi (Raspberry Pi) | 改造と配線のあと約 10 分 |
-| 2 ([第 2 部](guide-2-vbpc.md)) | PC の USB から、ファームウェアの読み出しと書き込みを行う (控えの登録も行う) | vbpc (Windows 11) | 約 10 分 |
+| 1 (この文書) | Raspberry Pi で初回の書き込みをする (購入時のファームウェアのバックアップも作る) | vbpi (Raspberry Pi) | 改造と配線のあと約 10 分 |
+| 2 ([第 2 部](guide-2-vbpc.md)) | PC の USB から、ファームウェアの読み出しと書き込みを行う | vbpc (Windows 11) | 約 10 分 |
 
 Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に慣れている人を想定しています。第 2 部では Windows 11 (PowerShell) も使います。
 
@@ -37,9 +37,9 @@ Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に
 
 | ファイル | 使用箇所 | 内容 |
 |---|---|---|
-| pi/、User/jlisp.c、User/jlisp.h | Raspberry Pi | 初回の書き込みの道具 vbpi のソース。Raspberry Pi の上で make して作る (1.2 節) |
+| pi/、User/jlisp.c、User/jlisp.h | Raspberry Pi | 初回の書き込みのツール vbpi のソース。Raspberry Pi の上で make して作る (1.2 節) |
 | vbpi-arm64、vbpi-armhf | Raspberry Pi | vbpi のビルド済みのもの (64 ビットの OS 用と 32 ビットの OS 用)。make できないときに使う (1.2 節) |
-| fw4.jlp | Raspberry Pi | 差分のファイル (購入時と更新後のファームウェアの差分。購入時のファームウェアの中身は入っていない) |
+| b1_fw7.jlp | Raspberry Pi と PC | 差分ファイル (購入時と改造後のファームウェアの差分。購入時のファームウェアの中身は入っていない) |
 
 ファイルは、GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、Raspberry Pi に置きます (置き場所は 1.2 節)。
 第 2 部で使う PC とファイルは、[第 2 部](guide-2-vbpc.md) の 2.2 節に書いてあります。
@@ -51,25 +51,29 @@ Raspberry Pi (端末、sudo、PC とのファイルのやり取り) の操作に
 **入力** (Raspberry Pi の端末。`$` は打たない):
 
 ```sh
-$ ./vbpi info fw4.jlp
+$ ./vbpi info b1_fw7.jlp
 ```
 
-**表示** (画面に出る文字。数値は毎回、また個体ごとに違う):
+**表示** (画面に出る文字。数値は毎回、またターゲットごとに違う):
 
 ```text
-chip ID 0x5F (BR25) after 725 tries, another ID (0x1E) 0xA6
+チップ ID 0x5F (BR25)、566 回目で取得。もう 1 つの ID (0x1E) 0xA6
 ```
 
 **操作** (本製品やスイッチを手で扱う作業) は、太字の「操作」で示します。
 
+表示の例は日本語の環境のものです。vbpi は、環境変数 LC_ALL、LC_MESSAGES、LANG のうち最初に設定されているものが日本語 (ja で始まり UTF-8) なら日本語で、それ以外では英語で表示します。
+英語で表示されるときに日本語にするには `sudo VB_LANG=ja ./vbpi ...`、日本語の環境で英語にするには `sudo VB_LANG=en ./vbpi ...` とします。
+
 ### 0.3 先に知っておくこと
 
 - **電源を 2 か所から同時に供給しないでください。** 第 1 部では Raspberry Pi の 2 番ピン (+5V) だけ、第 2 部では PC の USB だけから供給します
-- **第 1 部で作る backup.bin は、その個体の購入時のファームウェアの唯一の控えです。** 書き込みのあとでは作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) にあります
+- **第 1 部で作る backup/origin_<BTIF>.bin は、そのターゲットの購入時のファームウェアの唯一のバックアップです。** 書き込みのあとでは作り直せないので、PC などにもコピーして残してください。購入時の状態に戻す方法は [第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-clone) にあります
 - **書き込みのあと、本製品は起動に時間がかかるようになります。** 電源を入れると、常駐のモニタ (PC から読み書きするための小さなプログラム) が先に動き、
   PC の USB につないだときは約 3 秒、PC からの接続を待ちます。そのあいだは音声を受け付けません
-- vbpi と vbpc は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`nothing written` や `[ERROR]` が出たら、1.9 節 (vbpi) か [第 2 部](guide-2-vbpc.md) の 2.8 節 (vbpc) を読んでください
-- 個体識別番号: Flash の 0x7EF00 からの 10 バイト。個体ごとに違うので、控えのファイルの名前に使います (表示の中では BTIF と書かれます)
+- vbpi と vbpc は、書く前に中身を確かめ、想定と違えば何も書かずに止まります。`何も書き込んでいません` や `[ERROR]` が出たら、1.9 節 (vbpi) か [第 2 部](guide-2-vbpc.md) の 2.8 節 (vbpc) を読んでください
+- ターゲット: 書き込みや読み出しの対象の、1 つの本製品。ターゲットごとの違いを問わないときは「本製品」と書きます
+- BTIF: Flash の 0x7EF00 からの 10 バイト。ターゲットごとに違うので、バックアップファイルの名前に使います。この文書では 0123456789abcdef0123 と書きます
 
 ---
 
@@ -114,7 +118,7 @@ GitHub のこのリポジトリから、次のファイルを Raspberry Pi の ~
 |---|---|
 | pi/ (フォルダの中のファイルすべて) | ~/vb6816d/pi/ |
 | User/jlisp.c、User/jlisp.h | ~/vb6816d/User/ |
-| fw4.jlp | ~/vb6816d/ |
+| b1_fw7.jlp | ~/vb6816d/ |
 | vbpi-arm64 か vbpi-armhf (make できないときだけ。下を参照) | ~/vb6816d/ |
 
 pi と User は、~/vb6816d の下に同じ並びで置きます (pi の Makefile が ../User/jlisp.c を使うため)。
@@ -126,14 +130,13 @@ $ cd ~/vb6816d/pi
 $ make
 $ cp vbpi ..
 $ cd ..
-$ ./vbpi info fw4.jlp
-$ mkdir unit1
+$ ./vbpi info b1_fw7.jlp
 ```
 
 **表示** (make の結果。警告や error の行が出なければ成功):
 
 ```text
-cc -O2 -Wall -Wextra -o vbpi main.c isp.c patch.c sha256.c hal_bcm.c ../User/jlisp.c
+cc -O2 -Wall -Wextra -o vbpi main.c isp.c patch.c sha256.c backup.c lang.c hal_bcm.c ../User/jlisp.c
 ```
 
 `make: command not found` や `cc: not found` と出たら、`sudo apt install make gcc` で入れてから make をやり直します。
@@ -146,133 +149,162 @@ $ mv vbpi-arm64 vbpi
 $ chmod +x vbpi
 ```
 
-vbpi-armhf のときは、mv の行の vbpi-arm64 を vbpi-armhf にします。そのあと、上の `./vbpi info fw4.jlp` と `mkdir unit1` を実行します。
+vbpi-armhf のときは、mv の行の vbpi-arm64 を vbpi-armhf にします。そのあと、上の `./vbpi info b1_fw7.jlp` を実行します。
 
-**表示** (info の結果。最初の行が出れば成功):
+**表示** (info の結果。最初の行が出れば成功。info の表示は英語だけです):
 
 ```text
 loader 2244 bytes, chipkey 7DF1, encrypted 0x1220+0x4CF30, 2 masks, 17 sectors
 (続けてセクタの行が表示される)
 ```
 
-unit1 は 1 個目の控えを置くディレクトリです。**個体ごとに別のディレクトリにしてください** (2 個目は unit2)。
+vbpi は、バックアップファイルを ~/vb6816d/backup に置きます (無ければ作ります)。ファイルの名前に BTIF が入るので、ターゲットが複数あっても同じ backup を使えます。
+
+| ファイル | 作られるとき | 内容 |
+|---|---|---|
+| backup/origin_<BTIF>.bin | check か write で、ターゲットが購入時のファームウェアだったとき | 購入時のファームウェア (読み取り専用)。一度作ったら作り直さない |
+| backup/backup_<BTIF>_<連番>.bin | 読み出すたび (前のバックアップか origin と同じ内容なら作らない) | 作業の前の Flash の全体 |
+
+別の場所に置くときは、`--backup-dir <ディレクトリ>` を付けます。
 
 ### 1.3 本製品の電源を入れるタイミング (vbpi の全コマンドで共通)
 vbpi のコマンド (check、write など) を実行すると、次の表示が出ます。表示に合わせて操作してください。
 
 | 表示 | 操作 |
 |---|---|
-| `Turn the target power OFF, then press Enter:` | スイッチが切れていることを確かめて Enter を押す |
-| `waiting 5 s` | 何もしない (5 秒待つ) |
-| `Turn the target power ON now` | **すぐ (1 秒ほどのうちに)** スイッチを入れる |
-| `chip ID 0x5F (BR25) after ... tries, another ID (0x1E) 0xA6` | 接続できた。終わるまで待つ |
+| `ターゲットの電源を切ってから Enter を押してください:` | スイッチが切れていることを確かめて Enter を押す |
+| `5 秒待ちます` | 何もしない (5 秒待つ) |
+| `ターゲットの電源を入れてください` | **すぐ (1 秒ほどのうちに)** スイッチを入れる |
+| `チップ ID 0x5F (BR25)、... 回目で取得。もう 1 つの ID (0x1E) 0xA6` | 接続できた。終わるまで待つ |
 
 ### 1.4 読むだけで確かめる (check、約 75 秒)
 
-何も書かずに、接続と読み出しを確かめます。購入時のファームウェアなら、ここで backup.bin が作られます。
+何も書かずに、接続と読み出しを確かめます。購入時のファームウェアなら、ここで backup/origin_<BTIF>.bin が作られます。
 
 **入力**:
 
 ```sh
-$ sudo ./vbpi --backup-dir unit1 check fw4.jlp | tee unit1/check.log
+$ sudo ./vbpi check b1_fw7.jlp | tee check.log
 ```
 
 実行したあとは、表示に合わせて次の順に操作します (1.3 節の表と同じ)。
 
-1. **表示**: `Turn the target power OFF, then press Enter:` が出て止まります。
+1. **表示**: `ターゲットの電源を切ってから Enter を押してください:` が出て止まります。
    **操作**: スイッチが切れていることを確かめて、Enter を押します
-2. **表示**: `waiting 5 s` が出ます。
+2. **表示**: `5 秒待ちます` が出ます。
    **操作**: 何もせずに 5 秒待ちます (スイッチは切ったまま)
-3. **表示**: `Turn the target power ON now` が出ます。
+3. **表示**: `ターゲットの電源を入れてください` が出ます。
    **操作**: **すぐ (1 秒ほどのうちに)** スイッチを入れます
-4. **表示**: `chip ID 0x5F (BR25) after ... tries, another ID (0x1E) 0xA6` が出ます。
+4. **表示**: `チップ ID 0x5F (BR25)、... 回目で取得。もう 1 つの ID (0x1E) 0xA6` が出ます。
    **操作**: 接続できたので、何もせずに終わるまで待ちます (約 75 秒。下の表示が出て、`$` に戻る)
 5. **操作**: 終わったら、スイッチは入れたままでかまいません。次のコマンドの 1. で切ります
 
-`no chip ID after N tries` が出たら、スイッチを入れるのが遅れています。スイッチを切り、もう一度コマンドを実行してください。
+`... 回試してもチップ ID を取得できません` が出たら、スイッチを入れるのが遅れています。スイッチを切り、もう一度コマンドを実行してください。
 
-**表示** (成功。途中の行は省略):
+**表示** (成功):
 
 ```text
-chip ID 0x5F (BR25) after 725 tries, another ID (0x1E) 0xA6
-loader ver 6, JEDEC 856013, SR1 00, SR2 00
-read 1: ................................ 512KB in 37724 ms
-read 2: ................................ 512KB in 37718 ms
-read 1 and 2 match
-the target has the expected original firmware
-original firmware saved to unit1/backup.bin (written, synced and read back)
-reset sent; the app starts
+時刻の読み取りの所要時間は 1007 ns
+ターゲットの電源を切ってから Enter を押してください: 5 秒待ちます
+ターゲットの電源を入れてください
+チップ ID 0x5F (BR25)、566 回目で取得。もう 1 つの ID (0x1E) 0xA6
+ローダを送信しました (2244 バイト)。クロックの最大の引き延ばし 9 us
+32 クロック後にローダが起動しました
+ローダのバージョン 6、JEDEC 856013、SR1 00、SR2 00
+読み出し 1: ................................ 512KB を 37396 ms で読み出しました
+読み出し 1: 所要時間 (ms): 準備 612、送信 4952、処理 5054、受信 26775、同期 0、その他 1、再試行 0
+読み出し 2: ................................ 512KB を 37325 ms で読み出しました
+読み出し 2: 所要時間 (ms): 準備 604、送信 4951、処理 4992、受信 26775、同期 0、その他 1、再試行 0
+1 回目と 2 回目の読み出しが一致しました
+バックアップを backup/backup_0123456789abcdef0123_0001.bin に保存しました
+ターゲットは期待する購入時のファームウェアです
+購入時のファームウェアを backup/origin_0123456789abcdef0123.bin に保存しました (書き込み、同期、読み直しを確認済み)
+メモリ上で差分を適用しました: 17 セクタ、新しい SHA-256 が一致
+リセットを送信しました。アプリが起動します
+74 秒、再試行 0、乱れたシンボル 167
 ```
 
 | 表示 | 意味 |
 |---|---|
-| `original firmware saved to unit1/backup.bin` | 成功。購入時のファームウェアの控えを作った |
-| `the target already has the new firmware, nothing to write` | もう書き込み済み。[第 2 部](guide-2-vbpc.md) へ進む |
-| `the target is NOT the expected original firmware` と `nothing written` | 想定と違う中身。何も書いていない |
+| `購入時のファームウェアを backup/origin_... に保存しました` | 成功。購入時のファームウェアのバックアップを作った |
+| `... はすでにあり、このターゲットの購入時のファームウェアと同じ内容です。そのまま残します` | 成功。バックアップはもうある (2 回目の check など) |
+| `ターゲットはすでに新しいファームウェアです。書き込むものはありません` | もう書き込み済み。[第 2 部](guide-2-vbpc.md) へ進む |
+| `ターゲットは期待する購入時のファームウェアではありません` と `何も書き込んでいません` | 想定と違う中身。何も書いていない |
 
 読み出しの間は、16KB ごと (約 1.2 秒ごと) に `.` が 1 つ増えます (512KB で 32 個)。`.` が増えていれば止まっていません。
 
-途中に `..., retry` の行が出るのは、通信の誤りをやり直したことを表しています。そのあとは、次の行で `read 1:` のあとに `.` が続きます。
+途中に `..., 再試行します` の行が出るのは、通信の誤りをやり直したことを表しています。そのあとは、次の行で `読み出し 1:` のあとに `.` が続きます。
 Raspberry Pi の状態によってはやり直しが多くなり、書いてある時間より大幅に長くかかることがあります。`.` が増えていれば止まっていないので、中断せずに待ってください。
 
 ```text
-read 1: ..........
-READ 0x2A300: E_RESP_CRC, retry
-read 1: ...................... 512KB in 38102 ms
+読み出し 1: ..........
+READ 0x2A300: E_RESP_CRC、再試行します
+読み出し 1: ...................... 512KB を 38102 ms で読み出しました
 ```
 
-**このあとの 1.6 節、1.7 節 (と、第 2 部の 2.7 節の restore) でも、コマンドを実行したら、ここと同じ 1.-5. の順でスイッチを操作してください。**
+**このあとの 1.6 節、1.7 節でも、コマンドを実行したら、ここと同じ 1.-5. の順でスイッチを操作してください。**
 
-### 1.5 backup.bin を PC へコピーする
+### 1.5 origin_<BTIF>.bin を PC へコピーする
 
-Raspberry Pi の ~/vb6816d/unit1/backup.bin を、PC にもコピーしてください。第 2 部の vbpc で使います (PC の置き場所は [第 2 部](guide-2-vbpc.md) の 2.2 節)。
+Raspberry Pi の ~/vb6816d/backup/origin_<BTIF>.bin を、PC にもコピーしてください。第 2 部の vbpc で使います (PC の置き場所は [第 2 部](guide-2-vbpc.md) の 2.2 節)。
 
-### 1.6 書かずに試す (--dry-run、約 80 秒)
+### 1.6 ドライラン (--dry-run、約 75 秒)
 
 **入力**:
 
 ```sh
-$ sudo ./vbpi --backup-dir unit1 --dry-run write fw4.jlp | tee unit1/dry.log
+$ sudo ./vbpi --dry-run write b1_fw7.jlp | tee dry.log
 ```
 
-**表示** (成功。途中の行は省略):
+**表示** (成功。前半の行は省略):
 
 ```text
-unit1/backup.bin exists and is the same as this unit's original firmware; kept
-patch applied in memory: 17 sectors, new SHA-256 matches
-0x04000: dry run, would write (crc 370B -> B2DD)
+1 回目と 2 回目の読み出しが一致しました
+バックアップ: backup/backup_0123456789abcdef0123_0001.bin と同じ内容のため、新しいファイルは作成しません
+ターゲットは期待する購入時のファームウェアです
+backup/origin_0123456789abcdef0123.bin はすでにあり、このターゲットの購入時のファームウェアと同じ内容です。そのまま残します
+メモリ上で差分を適用しました: 17 セクタ、新しい SHA-256 が一致
+0x04000: ドライラン、書き込む予定 (crc 370B -> B2DD)
+0x10000: ドライラン、書き込む予定 (crc A3FD -> C9CC)
 (全部で 17 行)
-dry run: 17 sectors would be written
+ドライラン: 17 セクタを書き込む予定
+リセットを送信しました。アプリが起動します
+75 秒、再試行 0、乱れたシンボル 157
 ```
 
-### 1.7 書く (write、約 140 秒)
+### 1.7 書く (write、約 135 秒)
 
 **途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。**
 
 **入力**:
 
 ```sh
-$ sudo ./vbpi --backup-dir unit1 write fw4.jlp | tee unit1/write.log
+$ sudo ./vbpi write b1_fw7.jlp | tee write.log
 ```
 
-**表示** (成功。途中の行は省略):
+**表示** (成功。前半の行は省略):
 
 ```text
-0x04000: ................. written and verified (crc B2DD)
+メモリ上で差分を適用しました: 17 セクタ、新しい SHA-256 が一致
+0x04000: ................. 書き込み、確認しました (crc B2DD)
+0x10000: ................. 書き込み、確認しました (crc C9CC)
 (全部で 17 行)
-17 sectors written
-verify: 128 sectors match
-reset sent; the app starts
+17 セクタを書き込みました
+照合: ................................ 512KB を 37249 ms で読み出しました
+照合: 所要時間 (ms): 準備 595、送信 4949、処理 4920、受信 26782、同期 0、その他 1、再試行 0
+照合: 128 セクタすべて一致しました
+リセットを送信しました。アプリが起動します
+133 秒、再試行 0、乱れたシンボル 545
 ```
 
-`17 sectors written` と `verify: 128 sectors match` が出れば成功です。セクタの行の `.` は、消去で 1 つ、256 バイト書くごとに 1 つ増えます (数はセクタごとに違う)。
+`17 セクタを書き込みました` と `照合: 128 セクタすべて一致しました` が出れば成功です。セクタの行の `.` は、消去で 1 つ、256 バイト書くごとに 1 つ増えます (数はセクタごとに違う)。
 
 ### 1.8 動作を確かめる
 
-`reset sent; the app starts` のあと、本製品が起動し、購入時と同じく全点灯します。
+`リセットを送信しました。アプリが起動します` のあと、本製品が起動し、購入時と同じく全点灯します。
 「スマートライト」のあと「フェードアウト」で消灯、「フェードイン」で点灯すれば成功です。
 
-**操作**: スイッチを切り、本製品を USB-A メスから抜きます。Raspberry Pi での作業はここまでで終わりです。購入時の状態に戻すときは、[第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の方法で行います。
+**操作**: スイッチを切り、本製品を USB-A メスから抜きます。Raspberry Pi での作業はここまでで終わりです。購入時の状態に戻すときは、[第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-clone) の方法で行います。
 
 ### 1.9 困ったとき
 
@@ -282,15 +314,16 @@ reset sent; the app starts
 | make で `fatal error: ../User/jlisp.h: No such file or directory` | User が pi と同じ並びに無い | ~/vb6816d の下に pi と User を並べてコピーする |
 | `cannot execute binary file: Exec format error` | ビルド済みの vbpi が OS (32 ビットか 64 ビットか) に合わない | 1.2 節のとおり make で作る。または `uname -m` に合うビルド済みのものを使う |
 | `cannot open /dev/gpiomem: Permission denied` | sudo を付けていない | `sudo ./vbpi ...` |
-| `cannot create unit1/backup_....bin` | unit1 が無い (何も書いていない) | `mkdir unit1` のあと、もう一度実行する |
-| `D+ or D- stays low (check the pull-ups and wiring)` | 抵抗が GPIO22 につながっていない | 1.1 節の配線を確かめる |
-| `no chip ID after N tries` | 電源を入れるのが遅い。D+ と D- が逆。線が長い | スイッチを切り、もう一度実行する。`Turn the target power ON now` のあと 1 秒ほどで入れる |
-| `0x1E is not 0xA6: the target is probably half powered ...` | スイッチを切る前から、本製品が半分動いていた | スイッチを切ったまま 5 秒以上待ち、もう一度実行する |
-| `try again (2 of 5): power the target off and on again` | スイッチのチャタリングで本製品がリセットされた | 表示に従ってスイッチを切り、Enter のあと入れ直す |
-| `could not get two matching reads` | 読み出しの誤りが続いた | 線を短くし、もう一度実行する |
-| `protect bits set in SR1, stop` | Flash の保護が立っている | 何もしない。相談する |
-| `WARNING: unit1/backup.bin exists but is of another unit` | 別の個体と同じディレクトリを使った | 個体ごとに `--backup-dir` を分け、check からやり直す |
-| `STOPPED at 0x...` または `verify: N sectors differ` | 書き込みの途中で誤りが続いた | `sudo ./vbpi --backup-dir unit1 restore fw4.jlp unit1/backup.bin` で戻してから (表示は [第 2 部の 2.7 節](guide-2-vbpc.md#27-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の手順 2 と同じ)、1.7 節をもう一度 |
+| 表示が英語になる | 環境が日本語でない (LC_ALL=C など) | `sudo VB_LANG=ja ./vbpi ...` とする |
+| `バックアップ用ディレクトリ backup を作成できません` | ~/vb6816d に書き込めない、または同じ名前のファイルがある (何も書いていない) | ~/vb6816d で実行する。`--backup-dir` で別の場所にする |
+| `D+ か D- が LOW のままです (プルアップと配線を確認してください)` | 抵抗が GPIO22 につながっていない | 1.1 節の配線を確かめる |
+| `... 回試してもチップ ID を取得できません` | 電源を入れるのが遅い。D+ と D- が逆。線が長い | スイッチを切り、もう一度実行する。`ターゲットの電源を入れてください` のあと 1 秒ほどで入れる |
+| `0x1E が 0xA6 ではありません: ターゲットがプルアップ経由で給電され、...` | スイッチを切る前から、本製品が中途半端に動いていた | スイッチを切ったまま 5 秒以上待ち、もう一度実行する |
+| `再試行します (2 / 5): ターゲットの電源を入れ直してください` | スイッチのチャタリングで本製品がリセットされた | 表示に従ってスイッチを切り、Enter のあと入れ直す |
+| `2 回続けて一致する読み出しができませんでした` | 読み出しの誤りが続いた | 線を短くし、もう一度実行する |
+| `SR1 に保護ビットが設定されているため中止します` | Flash の保護が立っている | 何もしない。相談する |
+| `WARNING: backup/origin_... はすでにありますが、いま読み出した内容と異なります` | 同じ BTIF の別のターゲットか、使用中に設定の保存領域が変わった | origin ファイルはそのまま残る。別のターゲットなら、そのターゲット用に `--backup-dir` を分ける |
+| `STOPPED: 0x... で停止しました` または `照合: N セクタが異なります` | 書き込みの途中で誤りが続いた | `sudo ./vbpi restore b1_fw7.jlp backup/origin_<BTIF>.bin` で購入時の状態に戻してから、1.7 節をもう一度 |
 | Ctrl+C で止めたあと、本製品が起動しない | Raspberry Pi のピンが出力のまま | `pinctrl set 17 ip`、`pinctrl set 27 ip`、`pinctrl set 22 ip` のあと、電源を入れ直す |
 
 ---

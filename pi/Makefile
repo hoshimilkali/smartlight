@@ -6,9 +6,9 @@ CC     ?= cc
 CFLAGS ?= -O2 -Wall -Wextra
 HAL    ?= bcm
 
-SRCS = main.c isp.c patch.c sha256.c hal_$(HAL).c ../User/jlisp.c
+SRCS = main.c isp.c patch.c sha256.c backup.c lang.c hal_$(HAL).c ../User/jlisp.c
 
-vbpi: $(SRCS) hal.h isp.h patch.h sha256.h ../User/jlisp.h
+vbpi: $(SRCS) hal.h isp.h patch.h sha256.h backup.h lang.h ../User/jlisp.h
 	$(CC) $(CFLAGS) -o $@ $(SRCS)
 
 clean:

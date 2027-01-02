@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "fileio.h"
+#include "../../pi/lang.h"
 
 static int ends_with(const char *s, const char *suf) {
     size_t n = strlen(s), m = strlen(suf);
@@ -72,7 +73,7 @@ static uint8_t *read_all(const char *path, size_t *n) {
     long sz;
 
     if (f == NULL) {
-        fprintf(stderr, "[ERROR] cannot open %s\n", path);
+        fprintf(stderr, TR("[ERROR] cannot open %s\n", "[ERROR] %s を開けません\n"), path);
         return NULL;
     }
     fseek(f, 0, SEEK_END);
@@ -80,14 +81,14 @@ static uint8_t *read_all(const char *path, size_t *n) {
     fseek(f, 0, SEEK_SET);
     if (sz < 0 || sz > 64L * 1024 * 1024) {
         fclose(f);
-        fprintf(stderr, "[ERROR] %s: bad size\n", path);
+        fprintf(stderr, TR("[ERROR] %s: bad size\n", "[ERROR] %s: サイズが正しくありません\n"), path);
         return NULL;
     }
     b = malloc((size_t)sz + 1);
     if (b == NULL || fread(b, 1, (size_t)sz, f) != (size_t)sz) {
         fclose(f);
         free(b);
-        fprintf(stderr, "[ERROR] cannot read %s\n", path);
+        fprintf(stderr, TR("[ERROR] cannot read %s\n", "[ERROR] %s を読み込めません\n"), path);
         return NULL;
     }
     fclose(f);
@@ -126,7 +127,7 @@ static int hex2(const char *s) {
 // 1 バイトを置く。512KB の外なら 0
 static int put(struct fimage *im, unsigned long a, uint8_t v, const char *path, int ln) {
     if (a >= FLASH_SIZE) {
-        fprintf(stderr, "[ERROR] %s:%d: address 0x%lX is outside the 512KB flash\n", path, ln, a);
+        fprintf(stderr, TR("[ERROR] %s:%d: address 0x%lX is outside the 512KB flash\n", "[ERROR] %s:%d: アドレス 0x%lX が 512KB の Flash の外にあります\n"), path, ln, a);
         return 0;
     }
     im->data[a] = v;
@@ -166,14 +167,14 @@ static int hex_line(struct fimage *im, const char *s, size_t n, const char *path
     unsigned int sum = 0, len, adr, type;
 
     if (s[0] != ':' || (n - 1) % 2 != 0 || (n - 1) / 2 < 5 || (n - 1) / 2 > sizeof(r)) {
-        fprintf(stderr, "[ERROR] %s:%d: not an Intel HEX record\n", path, ln);
+        fprintf(stderr, TR("[ERROR] %s:%d: not an Intel HEX record\n", "[ERROR] %s:%d: Intel HEX のレコードではありません\n"), path, ln);
         return 0;
     }
     nb = (n - 1) / 2;
     for (k = 0; k < nb; k++) {
         int v = hex2(s + 1 + 2 * k);
         if (v < 0) {
-            fprintf(stderr, "[ERROR] %s:%d: bad hex digit\n", path, ln);
+            fprintf(stderr, TR("[ERROR] %s:%d: bad hex digit\n", "[ERROR] %s:%d: 16 進の数字が正しくありません\n"), path, ln);
             return 0;
         }
         r[k] = (uint8_t)v;
@@ -183,7 +184,7 @@ static int hex_line(struct fimage *im, const char *s, size_t n, const char *path
     adr = ((unsigned int)r[1] << 8) | r[2];
     type = r[3];
     if (nb != len + 5u || (sum & 0xFFu) != 0) {
-        fprintf(stderr, "[ERROR] %s:%d: bad length or checksum\n", path, ln);
+        fprintf(stderr, TR("[ERROR] %s:%d: bad length or checksum\n", "[ERROR] %s:%d: 長さかチェックサムが正しくありません\n"), path, ln);
         return 0;
     }
     switch (type) {
@@ -207,7 +208,7 @@ static int hex_line(struct fimage *im, const char *s, size_t n, const char *path
     case 0x05:
         return 1;
     default:
-        fprintf(stderr, "[ERROR] %s:%d: unknown record type %02X\n", path, ln, type);
+        fprintf(stderr, TR("[ERROR] %s:%d: unknown record type %02X\n", "[ERROR] %s:%d: 不明なレコードの種類 %02X です\n"), path, ln, type);
         return 0;
     }
 }
@@ -221,14 +222,14 @@ static int srec_line(struct fimage *im, const char *s, size_t n, const char *pat
     (void)st;
     (void)end;
     if (s[0] != 'S' || n < 4 || (n - 2) % 2 != 0 || (n - 2) / 2 > sizeof(r)) {
-        fprintf(stderr, "[ERROR] %s:%d: not an S-record\n", path, ln);
+        fprintf(stderr, TR("[ERROR] %s:%d: not an S-record\n", "[ERROR] %s:%d: S-record ではありません\n"), path, ln);
         return 0;
     }
     nb = (n - 2) / 2;
     for (k = 0; k < nb; k++) {
         int v = hex2(s + 2 + 2 * k);
         if (v < 0) {
-            fprintf(stderr, "[ERROR] %s:%d: bad hex digit\n", path, ln);
+            fprintf(stderr, TR("[ERROR] %s:%d: bad hex digit\n", "[ERROR] %s:%d: 16 進の数字が正しくありません\n"), path, ln);
             return 0;
         }
         r[k] = (uint8_t)v;
@@ -237,7 +238,7 @@ static int srec_line(struct fimage *im, const char *s, size_t n, const char *pat
         }
     }
     if (nb != (size_t)r[0] + 1u || ((~sum) & 0xFFu) != r[nb - 1]) {
-        fprintf(stderr, "[ERROR] %s:%d: bad length or checksum\n", path, ln);
+        fprintf(stderr, TR("[ERROR] %s:%d: bad length or checksum\n", "[ERROR] %s:%d: 長さかチェックサムが正しくありません\n"), path, ln);
         return 0;
     }
     switch (s[1]) {
@@ -258,11 +259,11 @@ static int srec_line(struct fimage *im, const char *s, size_t n, const char *pat
     case '9':
         return 1;
     default:
-        fprintf(stderr, "[ERROR] %s:%d: unknown record S%c\n", path, ln, s[1]);
+        fprintf(stderr, TR("[ERROR] %s:%d: unknown record S%c\n", "[ERROR] %s:%d: 不明なレコード S%c です\n"), path, ln, s[1]);
         return 0;
     }
     if (nb < 1u + al + 1u) {
-        fprintf(stderr, "[ERROR] %s:%d: record too short\n", path, ln);
+        fprintf(stderr, TR("[ERROR] %s:%d: record too short\n", "[ERROR] %s:%d: レコードが短すぎます\n"), path, ln);
         return 0;
     }
     for (k = 0; k < al; k++) {
@@ -289,13 +290,13 @@ static int load_img(struct fimage *im, const uint8_t *b, size_t n, const char *p
     uint8_t *t;
 
     if (n < 16 || memcmp(b, "JLWI", 4) != 0) {
-        fprintf(stderr, "[ERROR] %s: not a JLWI image\n", path);
+        fprintf(stderr, TR("[ERROR] %s: not a JLWI image\n", "[ERROR] %s: JLWI のイメージではありません\n"), path);
         return 0;
     }
     ver = le16(b + 4);
     cnt = le16(b + 6);
     if (ver != 1 || cnt == 0 || cnt > NSECT || n < 16u + 16u * cnt) {
-        fprintf(stderr, "[ERROR] %s: bad image header (version %u, %u sectors)\n", path, ver, cnt);
+        fprintf(stderr, TR("[ERROR] %s: bad image header (version %u, %u sectors)\n", "[ERROR] %s: イメージのヘッダが正しくありません (バージョン %u、%u セクタ)\n"), path, ver, cnt);
         return 0;
     }
     // 頭書きの CRC は、先頭 14 バイトと表 (16 バイト目から) を続けたものの CRC
@@ -307,7 +308,7 @@ static int load_img(struct fimage *im, const uint8_t *b, size_t n, const char *p
     memcpy(t + 14, b + 16, 16u * cnt);
     if (crc16(t, 14u + 16u * cnt) != le16(b + 14)) {
         free(t);
-        fprintf(stderr, "[ERROR] %s: header CRC does not match\n", path);
+        fprintf(stderr, TR("[ERROR] %s: header CRC does not match\n", "[ERROR] %s: ヘッダの CRC が一致しません\n"), path);
         return 0;
     }
     free(t);
@@ -316,11 +317,11 @@ static int load_img(struct fimage *im, const uint8_t *b, size_t n, const char *p
         unsigned long adr = le32(e), off = le32(e + 8);
         unsigned int s;
         if ((adr % SECTOR) != 0 || adr >= FLASH_SIZE || off + SECTOR > n) {
-            fprintf(stderr, "[ERROR] %s: bad table entry %u\n", path, i);
+            fprintf(stderr, TR("[ERROR] %s: bad table entry %u\n", "[ERROR] %s: テーブルの項目 %u が正しくありません\n"), path, i);
             return 0;
         }
         if (crc16(b + off, SECTOR) != le16(e + 6)) {
-            fprintf(stderr, "[ERROR] %s: sector 0x%05lX: data CRC does not match the table\n", path, adr);
+            fprintf(stderr, TR("[ERROR] %s: sector 0x%05lX: data CRC does not match the table\n", "[ERROR] %s: セクタ 0x%05lX: データの CRC がテーブルと一致しません\n"), path, adr);
             return 0;
         }
         s = (unsigned int)(adr / SECTOR);
@@ -351,7 +352,7 @@ int fimage_load(struct fimage *im, const char *path, enum ffmt fmt, unsigned int
     switch (fmt) {
     case F_BIN:
         if (n == 0 || (unsigned long)base + n > FLASH_SIZE) {
-            fprintf(stderr, "[ERROR] %s: 0x%X + 0x%lX bytes does not fit in the 512KB flash\n", path, base, (unsigned long)n);
+            fprintf(stderr, TR("[ERROR] %s: 0x%X + 0x%lX bytes does not fit in the 512KB flash\n", "[ERROR] %s: 0x%X + 0x%lX バイトが 512KB の Flash に収まりません\n"), path, base, (unsigned long)n);
         } else {
             memcpy(im->data + base, b, n);
             memset(im->mask + base, 1, n);
@@ -383,12 +384,12 @@ int file_save(const char *path, enum ffmt fmt, unsigned int adr, unsigned int le
         fmt = ffmt_from_name(path);
     }
     if (fmt == F_IMG) {
-        fprintf(stderr, "[ERROR] read cannot write a JLWI image (use mkwrimg.pl)\n");
+        fprintf(stderr, TR("[ERROR] read cannot write a JLWI image (use mkwrimg.pl)\n", "[ERROR] read では JLWI のイメージを作成できません (mkwrimg.pl を使ってください)\n"));
         return 0;
     }
     f = fopen(path, fmt == F_BIN ? "wb" : "w");
     if (f == NULL) {
-        fprintf(stderr, "[ERROR] cannot create %s\n", path);
+        fprintf(stderr, TR("[ERROR] cannot create %s\n", "[ERROR] %s を作成できません\n"), path);
         return 0;
     }
     if (fmt == F_BIN) {
@@ -436,7 +437,7 @@ int file_save(const char *path, enum ffmt fmt, unsigned int adr, unsigned int le
         ok = 0;
     }
     if (!ok) {
-        fprintf(stderr, "[ERROR] write to %s failed\n", path);
+        fprintf(stderr, TR("[ERROR] write to %s failed\n", "[ERROR] %s への書き込みに失敗しました\n"), path);
     }
     return ok;
 }

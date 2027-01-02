@@ -1,6 +1,6 @@
 # VB6816D の書き替え (簡略版) 第 1 部: Raspberry Pi で初回の書き込み
 
-ダイソーの「ボイスコントロールライト」(以下、本製品。マイコンは WANSON VB6816D) に、Raspberry Pi で改造したファームウェア (fw4.jlp) を書く手順の要点です。
+ダイソーの「ボイスコントロールライト」(以下、本製品。マイコンは WANSON VB6816D) に、Raspberry Pi で改造したファームウェア (b1_fw7.jlp) を書く手順の要点です。
 この改造で USB によるファームウェアの修正が可能になり、追加の音声に反応するようになります。
 
 - 説明と表示の例、困ったときの表は [詳しい版の第 1 部](guide-1-firstwrite.md) にあります
@@ -14,13 +14,15 @@
 - 本製品
 - Raspberry Pi 4 以前 (Raspberry Pi 5 は不可) と Raspberry Pi OS
 - 1kΩ の抵抗を 2 本、スイッチ、USB-A メスの変換基板、短いジャンパ線 (30cm では読み出しに失敗した)
-- ファイル: pi/ と User/jlisp.c、User/jlisp.h (vbpi のソース)、fw4.jlp。make できないときはビルド済みの vbpi-arm64 (64 ビットの OS 用) か vbpi-armhf (32 ビットの OS 用)。
+- ファイル: pi/ と User/jlisp.c、User/jlisp.h (vbpi のソース)、b1_fw7.jlp。make できないときはビルド済みの vbpi-arm64 (64 ビットの OS 用) か vbpi-armhf (32 ビットの OS 用)。
   GitHub のこのリポジトリの「Code」ボタンの「Download ZIP」(または git clone) で取得し、Raspberry Pi に置きます (置き場所は 2.2 節)
 
 注意:
 
-- 作業中に作られる backup.bin (購入時のファームウェアの控え) は、購入時の状態に戻すために必要です ([第 2 部の 3.3 節](quick-2-vbpc.md#33-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore))。書き込みのあとでは作り直せないので、PC にもコピーして残してください
+- BTIF は Flash の 0x7EF00 からの 10 バイトで、ターゲット (書き込みの対象の本製品) ごとに違います。ファイルの名前に使います
+- 作業中に作られる backup/origin_<BTIF>.bin (購入時のファームウェア) は、購入時の状態に戻すときと、第 2 部で差分ファイルを書くときに必要です。書き込みのあとでは作り直せないので、PC にもコピーして残してください
 - 書き込みのあと、本製品は電源を入れるたびに約 3 秒、常駐のモニタが PC からの接続を待ってから起動するようになります
+- vbpi の表示は、日本語の環境 (ja_JP.UTF-8) では日本語、それ以外では英語です。`sudo VB_LANG=ja ./vbpi ...` で日本語、`VB_LANG=en` で英語にできます
 
 ## 1. 本製品の改造
 
@@ -59,20 +61,18 @@ GitHub のこのリポジトリから、次のファイルを Raspberry Pi に�
 |---|---|
 | pi/ (中のファイルすべて) | ~/vb6816d/pi/ |
 | User/jlisp.c、User/jlisp.h | ~/vb6816d/User/ |
-| fw4.jlp | ~/vb6816d/ |
+| b1_fw7.jlp | ~/vb6816d/ |
 | vbpi-arm64 か vbpi-armhf (make できないときだけ) | ~/vb6816d/ |
 
 Raspberry Pi の端末で、次のように入力します。
 
 ```sh
 $ cd ~/vb6816d/pi && make && cp vbpi .. && cd ..
-$ ./vbpi info fw4.jlp
-$ mkdir unit1
+$ ./vbpi info b1_fw7.jlp
 ```
 
-- info の最初の行が `loader 2244 bytes, chipkey 7DF1, ... 17 sectors` なら正しく動いています
+- info の最初の行が `loader 2244 bytes, chipkey 7DF1, ... 17 sectors` なら正しく動いています (info の表示は英語だけです)
 - make が無ければ `sudo apt install make gcc` で入れます。make できなければ、`uname -m` に合うビルド済みのもの (aarch64 は vbpi-arm64、armv7l は vbpi-armhf) を vbpi の名前にして、`chmod +x vbpi` を実行します
-- unit1 は控えを置くディレクトリです。個体ごとに分けてください (2 個目は unit2)
 
 ### 2.3 本製品の電源を入れるタイミング (vbpi の全コマンドで共通)
 
@@ -80,33 +80,33 @@ $ mkdir unit1
 
 | 表示 | 操作 |
 |---|---|
-| `Turn the target power OFF, then press Enter:` | スイッチが切れていることを確かめて Enter を押す |
-| `waiting 5 s` | 何もしない (5 秒待つ) |
-| `Turn the target power ON now` | **すぐ (1 秒ほどのうちに)** スイッチを入れる |
-| `chip ID 0x5F (BR25) after ... tries, another ID (0x1E) 0xA6` | 接続できた。終わるまで待つ |
+| `ターゲットの電源を切ってから Enter を押してください:` | スイッチが切れていることを確かめて Enter を押す |
+| `5 秒待ちます` | 何もしない (5 秒待つ) |
+| `ターゲットの電源を入れてください` | **すぐ (1 秒ほどのうちに)** スイッチを入れる |
+| `チップ ID 0x5F (BR25)、... 回目で取得。もう 1 つの ID (0x1E) 0xA6` | 接続できた。終わるまで待つ |
 
 ### 2.4 確かめて書く
 
 ```sh
-$ sudo ./vbpi --backup-dir unit1 check fw4.jlp | tee unit1/check.log
-$ sudo ./vbpi --backup-dir unit1 --dry-run write fw4.jlp | tee unit1/dry.log
-$ sudo ./vbpi --backup-dir unit1 write fw4.jlp | tee unit1/write.log
+$ sudo ./vbpi check b1_fw7.jlp | tee check.log
+$ sudo ./vbpi --dry-run write b1_fw7.jlp | tee dry.log
+$ sudo ./vbpi write b1_fw7.jlp | tee write.log
 ```
 
 | コマンド | 時間 | 成功の目印 |
 |---|---|---|
-| check | 約 75 秒 | `original firmware saved to unit1/backup.bin` |
-| --dry-run write | 約 80 秒 | `dry run: 17 sectors would be written` |
-| write | 約 140 秒 | `17 sectors written` と `verify: 128 sectors match` |
+| check | 約 75 秒 | `購入時のファームウェアを backup/origin_<BTIF>.bin に保存しました` |
+| --dry-run write | 約 75 秒 | `ドライラン: 17 セクタを書き込む予定` |
+| write | 約 135 秒 | `17 セクタを書き込みました` と `照合: 128 セクタすべて一致しました` |
 
-- 読み書きの間は `.` が増えていきます。`..., retry` の行は、通信の誤りをやり直しただけです。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがあります。`.` が増えていれば止まっていないので、中断せずに待ってください
-- `nothing written` が出たら、何も書いていません。[詳しい版の 1.9 節](guide-1-firstwrite.md#19-困ったとき) を見てください
-- write の途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。`STOPPED at` が出たら、`sudo ./vbpi --backup-dir unit1 restore fw4.jlp unit1/backup.bin` で戻します (表示は [第 2 部の 3.3 節](quick-2-vbpc.md#33-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の手順 2 と同じ)
-- check のあと、Raspberry Pi の ~/vb6816d/unit1/backup.bin を PC にもコピーしてください (第 2 部で使う)
+- 読み書きの間は `.` が増えていきます。`..., 再試行します` の行は、通信の誤りをやり直しただけです。Raspberry Pi の状態によってはやり直しが多くなり、上の表の時間より大幅に長くかかることがあります。`.` が増えていれば止まっていないので、中断せずに待ってください
+- `何も書き込んでいません` が出たら、何も書いていません。[詳しい版の 1.9 節](guide-1-firstwrite.md#19-困ったとき) を見てください
+- write の途中でスイッチを切ったり、Ctrl+C で止めたりしないでください。`STOPPED:` が出たら、`sudo ./vbpi restore b1_fw7.jlp backup/origin_<BTIF>.bin` で購入時の状態に戻してから、write をやり直します
+- check のあと、Raspberry Pi の ~/vb6816d/backup/origin_<BTIF>.bin を PC にもコピーしてください (第 2 部で使う)。 BTIF はファイルの名前に入っているので、ターゲットが複数あっても同じ backup に置けます
 
 write のあと本製品は起動して全点灯します。「スマートライト」のあと「フェードアウト」「フェードイン」を認識すれば成功です。スイッチを切り、Raspberry Pi の線から外します。
 
-購入時の状態に戻すときは、[第 2 部の 3.3 節](quick-2-vbpc.md#33-購入時の状態に戻す-vbpc-の-flash-と-vbpi-の-restore) の方法で行います。
+購入時の状態に戻すときは、[第 2 部の 3.3 節](quick-2-vbpc.md#33-購入時の状態に戻す-clone) の方法で行います。
 
 ---
 

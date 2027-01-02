@@ -6,8 +6,10 @@
 // 命令:
 //   vbpi [options] check <patch.jlp>              読んで、元の像と同じかと、差分が当たるかを確かめる (書かない)
 //   vbpi [options] write <patch.jlp>              確かめてから書き、読み直して照合し、リセットしてアプリを起動する
-//   vbpi [options] restore <patch.jlp> <backup>   書くセクタだけを、その台の控え (write のときに残したもの) に戻す
+//   vbpi [options] restore <patch.jlp> <origin>   書くセクタだけを、その台の購入時の控え (backup/origin_<BTIF>.bin) に戻す
 //   vbpi [options] read <patch.jlp> <out.bin>     512KB を読んで保存する (ローダは差分のファイルのものを使う)
+//   vbpi [options] read <out.bin>                 同じ。ローダは組み込みの読み出し専用のもの (2027/01/02)
+//   vbpi [options] clone <image.bin>              512KB の像のとおりに全セクタを書く (組み込みの全セクタ用のローダ、2027/01/02)
 //   vbpi apply <patch.jlp> <in.bin> <out.bin>     ターゲットにつながず、像のファイルに差分を当てる (試験用)
 //   vbpi info <patch.jlp>                         差分のファイルの中身を表示する
 //
@@ -16,12 +18,19 @@
 //   - 書く前に 512KB を 2 回読んで一致を確かめ、元の像の SHA-256 と比べる。違えば何も書かない
 //   - セクタごとに、いまの CRC が元の CRC と違えば止める。書いたあとは新しい CRC を確かめ、最後に 512KB を読み直して照合する
 //   - 状態レジスタは書かない。保護のビットが立っていれば止める
-//   - 読んだ中身を backup_<BTIF>_<時刻>.bin に残す。元の像と確かめたら、<backup-dir>/backup.bin が無ければ作る
-//     (上書きしない。fsync と読み戻しの照合つき。作れなければ書かない) (2026/12/31)
+//   - 書く前に、読んだ中身を <backup-dir>/backup_<BTIF>_<連番>.bin に残す (同じ中身の控えがあれば作らない。pi/backup.c)。
+//     check と write では、元の像と確かめたら <backup-dir>/origin_<BTIF>.bin が無ければ作る
+//     (上書きしない。fsync と読み戻しの照合つき。作れなければ書かない) (2026/12/31、名前と置き場所は 2027/01/02 に変えた)
+//   - clone だけは全セクタ用のローダ (jlloader.c の WR_ALL=1) で、ヘッダ、VM、BTIF、key_mac を含むどのセクタも書く。
+//     CLAUDE.md の「安全上の注意」の「全体の書き込み」による (cmd_clone の前の説明)
 #include "hal.h"
 #include "isp.h"
 #include "patch.h"
+#include "backup.h"
+#include "lang.h"
 #include "../User/jlisp.h"
+#include "loader_all.h"         // g_loader_all: 全セクタ用のローダ (jlloader.c 版 7、-DWR_ALL=1)
+#include "loader_ro.h"          // g_loader_ro: 読み出し専用のローダ (同じ版、WR_MAP0-3 = 0)
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,6 +69,9 @@ typedef struct {
     int force;
     int dp_push;                // ローダの通信の間、D+ の HIGH を Pi が駆動する
     int diag;                   // 応答の CRC の誤りを、読み直した正しいデータと比べて表示する
+    int all;                    // clone: 同じセクタも書く (--all)
+    int copy_btif;              // clone: 像の BTIF も書く (--copy-btif)
+    int yes;                    // clone: CLONE を打ったものとして進む (--yes、2027/01/02)
 } opts_t;
 
 static opts_t g_o;
@@ -159,12 +171,12 @@ static int recover(int r, const char *what, uint32_t adr) {
 
     g_retries++;
     dot_break();
-    printf("%s 0x%05X: %s, retry\n", what, adr, jl_status_name(r));
+    printf(TR("%s 0x%05X: %s, retry\n", "%s 0x%05X: %s、再試行します\n"), what, adr, jl_status_name(r));
     t0 = hal_ns();
     k = jl_resync(4000);
     g_tm[4] += hal_ns() - t0;
     if (k < 0) {
-        printf("cannot resync with the loader\n");
+        printf(TR("cannot resync with the loader\n", "ローダとの同期を回復できません\n"));
         return 0;
     }
     return 1;
@@ -248,7 +260,7 @@ static int enter_once(const patch_t *p) {
     jl_cfg.ready_delay_us = 100;
     jl_cfg.sym_tol_us = g_o.sym_tol_us;
     if (!jl_wait_ready(3000)) {
-        printf("loader not ready\n");
+        printf(TR("loader not ready\n", "ローダの準備ができていません\n"));
         isp_release();
         return 0;
     }
@@ -273,7 +285,7 @@ static int session_start(const patch_t *p) {
 
         for (k = 0; k < 1000; k++) (void)hal_ns();
         b = hal_ns();
-        printf("clock read takes %u ns\n", (uint32_t)((b - a) / 1000u));
+        printf(TR("clock read takes %u ns\n", "時刻の読み取りの所要時間は %u ns\n"), (uint32_t)((b - a) / 1000u));
     }
     isp_setup(&g_o.pins);
     // 電源のスイッチのチャタリングで、チップ ID のあとにターゲットがリセットされ、ローダが起動しないことがある
@@ -283,15 +295,15 @@ static int session_start(const patch_t *p) {
     for (n = 1;; n++) {
         if (enter_once(p)) break;
         if (n >= ENTER_TRIES) {
-            printf("could not start the loader after %d tries\n", n);
+            printf(TR("could not start the loader after %d tries\n", "%d 回試してもローダを起動できませんでした\n"), n);
             return 0;
         }
-        printf("try again (%d of %d): power the target off and on again\n", n + 1, ENTER_TRIES);
+        printf(TR("try again (%d of %d): power the target off and on again\n", "再試行します (%d / %d): ターゲットの電源を入れ直してください\n"), n + 1, ENTER_TRIES);
         if (!hal_open()) return 0;
     }
     if (g_o.dp_push) {
         isp_dp_push(1);
-        printf("D+ is driven push-pull from now on (--dp-push)\n");
+        printf(TR("D+ is driven push-pull from now on (--dp-push)\n", "ここから D+ をプッシュプルで駆動します (--dp-push)\n"));
     }
     // INFO と MAP も READ と同じく、誤ったら同期を戻してやり直す (2026/12/30、c3.log で INFO が CRC で止まった)
     for (j = 0; j < RETRY_MAX; j++) {
@@ -303,14 +315,14 @@ static int session_start(const patch_t *p) {
         isp_release();
         return 0;
     }
-    printf("loader ver %u, JEDEC %02X%02X%02X, SR1 %02X, SR2 %02X\n", info[0], info[1], info[2], info[3], info[4], info[5]);
+    printf(TR("loader ver %u, JEDEC %02X%02X%02X, SR1 %02X, SR2 %02X\n", "ローダのバージョン %u、JEDEC %02X%02X%02X、SR1 %02X、SR2 %02X\n"), info[0], info[1], info[2], info[3], info[4], info[5]);
     if (info[0] < 4) {
-        printf("the loader in the patch file is older than version 4 (no MAP)\n");
+        printf(TR("the loader in the patch file is older than version 4 (no MAP)\n", "差分ファイルのローダがバージョン 4 より古いです (MAP がありません)\n"));
         isp_release();
         return 0;
     }
     if (info[4] & 0xFCu) {
-        printf("protect bits set in SR1, stop (the status register is never written)\n");
+        printf(TR("protect bits set in SR1, stop (the status register is never written)\n", "SR1 に保護ビットが設定されているため中止します (ステータスレジスタへの書き込みは行いません)\n"));
         isp_release();
         return 0;
     }
@@ -319,7 +331,7 @@ static int session_start(const patch_t *p) {
         if (!retryable(r) || !recover(r, "MAP", 0)) break;
     }
     if (r != JL_ST_OK || memcmp(map, p->map, 16) != 0) {
-        printf("MAP: %s, the loader's sector map differs from the patch file\n", r == JL_ST_OK ? "OK" : jl_status_name(r));
+        printf(TR("MAP: %s, the loader's sector map differs from the patch file\n", "MAP: %s、ローダのセクタのテーブルが差分ファイルと一致しません\n"), r == JL_ST_OK ? "OK" : jl_status_name(r));
         isp_release();
         return 0;
     }
@@ -338,10 +350,11 @@ static void session_end(int reset) {
             r = jl_reset(JL_RESET_PWR);
         }
 
-        printf(r == JL_ST_OK ? "reset sent; the app starts\n" : "RESET: %s (power the target off and on)\n",
+        printf(r == JL_ST_OK ? TR("reset sent; the app starts\n", "リセットを送信しました。アプリが起動します\n")
+                              : TR("RESET: %s (power the target off and on)\n", "RESET: %s (ターゲットの電源を入れ直してください)\n"),
                jl_status_name(r));
     } else {
-        printf("stopped; power the target off and on\n");
+        printf(TR("stopped; power the target off and on\n", "中止しました。ターゲットの電源を入れ直してください\n"));
     }
     isp_release();
 }
@@ -368,17 +381,17 @@ static int read_part(uint8_t *img, uint32_t len, const char *label) {
 
         if (r != JL_ST_OK) {
             dot_end(1);
-            printf("READ 0x%05X: %s, stop\n", adr, jl_status_name(r));
+            printf(TR("READ 0x%05X: %s, stop\n", "READ 0x%05X: %s、中止します\n"), adr, jl_status_name(r));
             return 0;
         }
         if ((adr & 0x3FFFu) == 0x3F00u) dot();     // 16KB ごと (512KB で 32 個)
     }
     tt = hal_ns() - t0;
     dot_end(0);
-    printf(" %uKB in %u ms\n", len / 1024u, (uint32_t)(tt / 1000000u));
+    printf(TR(" %uKB in %u ms\n", " %uKB を %u ms で読み出しました\n"), len / 1024u, (uint32_t)(tt / 1000000u));
     // 内訳 (2026/12/30)。ready = 命令の準備完了の待ち、send = フレームの送信、busy = 準備中から応答の準備完了まで
     // (ローダの処理)、recv = 応答の受け取り、resync = 誤ったあとの同期の戻し、other = 残り (表示など)
-    printf("%s time (ms): ready %u, send %u, busy %u, recv %u, resync %u, other %u, retries %u\n", label,
+    printf(TR("%s time (ms): ready %u, send %u, busy %u, recv %u, resync %u, other %u, retries %u\n", "%s 所要時間 (ms): 準備 %u、送信 %u、処理 %u、受信 %u、同期 %u、その他 %u、再試行 %u\n"), label,
            (uint32_t)(g_tm[0] / 1000000u), (uint32_t)(g_tm[1] / 1000000u), (uint32_t)(g_tm[2] / 1000000u),
            (uint32_t)(g_tm[3] / 1000000u), (uint32_t)(g_tm[4] / 1000000u),
            (uint32_t)((tt - g_tm[0] - g_tm[1] - g_tm[2] - g_tm[3] - g_tm[4]) / 1000000u), g_retries - retries0);
@@ -398,18 +411,18 @@ static int read_two(uint8_t *img) {
 
     if (!prev) return 0;
     for (i = 0; i < READ_TIMES; i++) {
-        snprintf(label, sizeof label, "read %d:", i + 1);
+        snprintf(label, sizeof label, TR("read %d:", "読み出し %d:"), i + 1);
         if (!read_all(img, label)) break;
         if (i > 0 && memcmp(prev, img, PATCH_FLASH) == 0) {
-            printf("read %d and %d match\n", i, i + 1);
+            printf(TR("read %d and %d match\n", "%d 回目と %d 回目の読み出しが一致しました\n"), i, i + 1);
             free(prev);
             return 1;
         }
-        if (i > 0) printf("read %d and %d differ, read again\n", i, i + 1);
+        if (i > 0) printf(TR("read %d and %d differ, read again\n", "%d 回目と %d 回目の読み出しが一致しません。もう一度読み出します\n"), i, i + 1);
         memcpy(prev, img, PATCH_FLASH);
     }
     free(prev);
-    printf("could not get two matching reads\n");
+    printf(TR("could not get two matching reads\n", "2 回続けて一致する読み出しができませんでした\n"));
     return 0;
 }
 
@@ -418,12 +431,12 @@ static int write_file(const char *path, const uint8_t *d, size_t n) {
     int ok;
 
     if (!f) {
-        printf("cannot create %s\n", path);
+        printf(TR("cannot create %s\n", "%s を作成できません\n"), path);
         return 0;
     }
     ok = fwrite(d, 1, n, f) == n;
     ok = (fclose(f) == 0) && ok;
-    if (!ok) printf("cannot write %s\n", path);
+    if (!ok) printf(TR("cannot write %s\n", "%s に書き込めません\n"), path);
     return ok;
 }
 
@@ -432,12 +445,12 @@ static uint8_t *read_image(const char *path) {
     uint8_t *d;
 
     if (!f) {
-        printf("cannot open %s\n", path);
+        printf(TR("cannot open %s\n", "%s を開けません\n"), path);
         return 0;
     }
     d = malloc(PATCH_FLASH + 1u);
     if (!d || fread(d, 1, PATCH_FLASH + 1u, f) != PATCH_FLASH) {
-        printf("%s: size must be 512KB\n", path);
+        printf(TR("%s: size must be 512KB\n", "%s: サイズが 512KB ではありません\n"), path);
         free(d);
         fclose(f);
         return 0;
@@ -446,74 +459,36 @@ static uint8_t *read_image(const char *path) {
     return d;
 }
 
-// その台の控え: backup_<BTIF の 10 バイト>_<時刻>.bin
+// 書く前の 512KB の控え (2027/01/02): <backup-dir>/backup_<BTIF>_<連番>.bin (pi/backup.c の決まり)。
+// 同じ BTIF のいちばん新しい控えか origin_<BTIF>.bin と同じ中身なら作らない。
+// ディレクトリが作れない、書けないときは 0 を返す (呼び出し側は何も書かずに止まる)
 static int save_backup(const uint8_t *img) {
     char path[512];
-    char ts[32];
-    char id[24];
-    time_t now = time(0);
-    int i;
+    int r = bk_save(g_o.backup_dir, img, path, sizeof path);
 
-    strftime(ts, sizeof ts, "%Y%m%d-%H%M%S", localtime(&now));
-    for (i = 0; i < 10; i++) snprintf(id + 2 * i, 3, "%02x", img[0x7EF00 + i]);
-    snprintf(path, sizeof path, "%s/backup_%s_%s.bin", g_o.backup_dir, id, ts);
-    if (!write_file(path, img, PATCH_FLASH)) return 0;
-    printf("backup saved to %s\n", path);
+    if (r == BK_ERR) {
+        printf(TR("%s; no backup, nothing written\n", "%s。バックアップを作成できないため、書き込みを中止しました\n"), bk_msg);
+        return 0;
+    }
+    if (r == BK_SAME) printf(TR("backup: the same as %s (no new file)\n", "バックアップ: %s と同じ内容のため、新しいファイルは作成しません\n"), path);
+    else printf(TR("backup saved to %s\n", "バックアップを %s に保存しました\n"), path);
     return 1;
 }
 
-// 購入時のファームウェアの控え <backup-dir>/backup.bin (2026/12/31)。
-// 読んだ 512KB が元の像の SHA-256 と一致したあとに呼ぶ。backup.bin が無ければ作り、あれば上書きしない。
-// 作るときは O_EXCL で作り (あとから上書きしない)、fsync で SD カードに書き出し、読み戻して照合する。
-// 照合が合わなければ壊れたファイルを消して 0 を返す (書く処理には進まない)。あるときは比べた結果を表示するだけで 1 を返す
-static int save_orig_backup(const patch_t *p, const uint8_t *img) {
+// 購入時のファームウェアの控え <backup-dir>/origin_<BTIF>.bin (2027/01/02、前は backup.bin)。
+// check と write で、読んだ 512KB が元の像の SHA-256 と一致したあとに呼ぶ。無ければ作り、あれば上書きしない。
+// 作れなければ 0 を返す (書く処理には進まない)。あって中身が違う (VM は使ううちに変わる) ときは知らせて 1 を返す
+static int save_orig_backup(const uint8_t *img) {
     char path[512];
-    uint8_t *rb;
-    size_t done = 0;
-    int fd;
-    int ok;
+    int r = bk_origin(g_o.backup_dir, img, path, sizeof path);
 
-    snprintf(path, sizeof path, "%s/backup.bin", g_o.backup_dir);
-    fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_BINARY, 0444);
-    if (fd < 0) {
-        if (errno != EEXIST) {
-            printf("cannot create %s: %s\n", path, strerror(errno));
-            return 0;
-        }
-        // もうある: 上書きしない。どの台の控えかを知らせる
-        rb = read_image(path);
-        if (!rb) {
-            printf("%s exists but cannot be read; kept as is\n", path);
-        } else if (memcmp(rb, img, PATCH_FLASH) == 0) {
-            printf("%s exists and is the same as this unit's original firmware; kept\n", path);
-        } else if (!patch_same_unit(p, rb, img)) {
-            printf("WARNING: %s exists but is of another unit (the VM or BTIF differs); kept as is.\n"
-                   "  This unit's original firmware is only in the backup_*.bin above\n", path);
-        } else {
-            printf("WARNING: %s exists but differs from this unit's original firmware; kept as is\n", path);
-        }
-        free(rb);
-        return 1;
-    }
-    while (done < PATCH_FLASH) {
-        ssize_t n = write(fd, img + done, PATCH_FLASH - done);
-        if (n <= 0) break;
-        done += (size_t)n;
-    }
-    ok = done == PATCH_FLASH;
-    ok = (fsync(fd) == 0) && ok;
-    ok = (close(fd) == 0) && ok;
-    if (ok) {
-        rb = read_image(path);
-        ok = rb && memcmp(rb, img, PATCH_FLASH) == 0;
-        free(rb);
-    }
-    if (!ok) {
-        printf("cannot write %s (or it reads back wrong); removed\n", path);
-        remove(path);
+    if (r == BK_ERR) {
+        printf("%s\n", bk_msg);
         return 0;
     }
-    printf("original firmware saved to %s (written, synced and read back)\n", path);
+    if (r == BK_NEW) printf(TR("original firmware saved to %s (written, synced and read back)\n", "購入時のファームウェアを %s に保存しました (書き込み、同期、読み直しを確認済み)\n"), path);
+    else if (r == BK_SAME) printf(TR("%s exists and is the same as this unit's original firmware; kept\n", "%s はすでにあり、このターゲットの購入時のファームウェアと同じ内容です。そのまま残します\n"), path);
+    else printf(TR("WARNING: %s exists but differs from what was read now (the VM changes in use, or another unit has the same BTIF); kept as is\n", "WARNING: %s はすでにありますが、いま読み出した内容と異なります (使用中に VM が変わったか、同じ BTIF の別のターゲットです)。そのまま残します\n"), path);
     return 1;
 }
 
@@ -537,19 +512,20 @@ static int write_sector(uint32_t adr, const uint8_t *data, uint16_t crc_cur, uin
 
     r = x_crc(adr, &crc);
     if (r != JL_ST_OK) {
-        printf("0x%05X: CRC %s\n", adr, jl_status_name(r));
+        printf(TR("0x%05X: CRC %s\n", "0x%05X: CRC %s\n"), adr, jl_status_name(r));
         return -1;
     }
-    if (crc == crc_new) {
-        printf("0x%05X: already new (crc %04X)\n", adr, crc);
+    // clone の --all は、同じ中身 (crc_cur == crc_new) でも書く
+    if (crc == crc_new && !(g_o.all && crc_cur == crc_new)) {
+        printf(TR("0x%05X: already new (crc %04X)\n", "0x%05X: すでに新しい内容です (crc %04X)\n"), adr, crc);
         return 0;
     }
     if (crc != crc_cur) {
-        printf("0x%05X: crc %04X is neither the expected old %04X nor the new %04X, stop\n", adr, crc, crc_cur, crc_new);
+        printf(TR("0x%05X: crc %04X is neither the expected old %04X nor the new %04X, stop\n", "0x%05X: crc %04X が期待する元の値 %04X とも新しい値 %04X とも一致しないため、中止します\n"), adr, crc, crc_cur, crc_new);
         return -1;
     }
     if (g_o.dry) {
-        printf("0x%05X: dry run, would write (crc %04X -> %04X)\n", adr, crc, crc_new);
+        printf(TR("0x%05X: dry run, would write (crc %04X -> %04X)\n", "0x%05X: ドライラン、書き込む予定 (crc %04X -> %04X)\n"), adr, crc, crc_new);
         return 1;
     }
     snprintf(label, sizeof label, "0x%05X:", adr);
@@ -559,7 +535,7 @@ static int write_sector(uint32_t adr, const uint8_t *data, uint16_t crc_cur, uin
         r = x_erase(adr);
         if (r != JL_ST_OK) {
             dot_end(1);
-            printf("0x%05X: ERASE %s\n", adr, jl_status_name(r));
+            printf(TR("0x%05X: ERASE %s\n", "0x%05X: ERASE %s\n"), adr, jl_status_name(r));
             return -1;
         }
         dot();
@@ -570,7 +546,7 @@ static int write_sector(uint32_t adr, const uint8_t *data, uint16_t crc_cur, uin
             r = x_prog(adr + pg, data + pg);
             if (r != JL_ST_OK) {
                 dot_end(1);
-                printf("0x%05X: PROG %s\n", adr + pg, jl_status_name(r));
+                printf(TR("0x%05X: PROG %s\n", "0x%05X: PROG %s\n"), adr + pg, jl_status_name(r));
                 break;
             }
             dot();
@@ -578,7 +554,7 @@ static int write_sector(uint32_t adr, const uint8_t *data, uint16_t crc_cur, uin
             if (jl_sym_bad != before) {
                 if (x_read(adr + pg, rb, 256) != JL_ST_OK || memcmp(rb, data + pg, 256) != 0) {
                     dot_end(1);
-                    printf("0x%05X: page differs after a disturbed frame\n", adr + pg);
+                    printf(TR("0x%05X: page differs after a disturbed frame\n", "0x%05X: 乱れたフレームのあとでページの内容が異なります\n"), adr + pg);
                     r = JL_ST_VERIFY;
                     break;
                 }
@@ -588,15 +564,15 @@ static int write_sector(uint32_t adr, const uint8_t *data, uint16_t crc_cur, uin
             r = x_crc(adr, &crc);
             if (r == JL_ST_OK && crc == crc_new) {
                 dot_end(0);
-                printf(" written and verified (crc %04X)\n", crc);
+                printf(TR(" written and verified (crc %04X)\n", " 書き込み、確認しました (crc %04X)\n"), crc);
                 return 1;
             }
             dot_end(1);
-            printf("0x%05X: crc %04X after writing, expected %04X\n", adr, crc, crc_new);
+            printf(TR("0x%05X: crc %04X after writing, expected %04X\n", "0x%05X: 書き込み後の crc %04X、期待値 %04X\n"), adr, crc, crc_new);
         }
         dot_end(1);     // 誤りで抜けたとき、まだ閉じていなければ行を閉じる (閉じていれば何もしない)
         if (r == JL_ST_GUARD || r == JL_ST_PROT || r == JL_ST_WEL) return -1;
-        printf("0x%05X: try %d failed, write the sector again\n", adr, tries);
+        printf(TR("0x%05X: try %d failed, write the sector again\n", "0x%05X: %d 回目が失敗しました。セクタを書き直します\n"), adr, tries);
     }
     return -1;
 }
@@ -608,18 +584,18 @@ static int verify_all(const uint8_t *want) {
     int bad = 0;
 
     if (!img) return 0;
-    if (!read_all(img, "verify:")) {
+    if (!read_all(img, TR("verify:", "照合:"))) {
         free(img);
         return 0;
     }
     for (s = 0; s < PATCH_FLASH; s += PATCH_SECT) {
         if (memcmp(img + s, want + s, PATCH_SECT) != 0) {
-            printf("verify: 0x%05X differs\n", s);
+            printf(TR("verify: 0x%05X differs\n", "照合: 0x%05X が異なります\n"), s);
             bad++;
         }
     }
     free(img);
-    printf(bad ? "verify: %d sectors differ\n" : "verify: 128 sectors match\n", bad);
+    printf(bad ? TR("verify: %d sectors differ\n", "照合: %d セクタが異なります\n") : TR("verify: 128 sectors match\n", "照合: 128 セクタすべて一致しました\n"), bad);
     return bad == 0;
 }
 
@@ -632,8 +608,19 @@ static void hist_print(const char *name, const uint32_t *h) {
     printf("\n");
 }
 
+// 台が期待と違って止まるときに、読んだ 512KB から台の BTIF とモニタの版を出す (2027/01/02、ユーザの指示)。
+// ISP で読むのでモニタは動いていない。版は 0x60100 のモニタのヘッダを既知の表と比べて求める (pi/backup.c)
+static void print_unit(const uint8_t *img) {
+    char d[192];
+
+    bk_unit_desc(img, 0, d, sizeof(d));
+    printf("%s\n", d);
+}
+
 static void summary(uint64_t t0) {
-    printf("%u s, %u retries, %u disturbed symbols\n", (uint32_t)((hal_ns() - t0) / 1000000000u), g_retries, jl_sym_bad);
+    printf(TR("%u s, %u retries, %u disturbed symbols\n", "%u 秒、再試行 %u、乱れたシンボル %u\n"), (uint32_t)((hal_ns() - t0) / 1000000000u), g_retries, jl_sym_bad);
+    // 記号の遅れの分布は開発用なので、--diag のときだけ出す (2027/01/02、公開の前に)
+    if (!g_o.diag) return;
     printf("symbols %u, LOW overrun / wait late histogram (us: <1 1-2 2-4 4-8 8-16 16-32 32-64 64-128 >=128)\n", jl_nsym);
     hist_print("  low overrun", jl_lowx);
     hist_print("  wait late  ", jl_late);
@@ -656,29 +643,30 @@ static int cmd_write(const patch_t *p, int do_write) {
         goto out;
     }
     if (patch_is_new(p, img)) {
-        printf("the target already has the new firmware, nothing to write\n");
+        printf(TR("the target already has the new firmware, nothing to write\n", "ターゲットはすでに新しいファームウェアです。書き込むものはありません\n"));
         ok = 1;
         session_end(1);
         summary(t0);
         goto out;
     }
     if (!patch_check_orig(p, img)) {
-        printf("nothing written\n");
+        print_unit(img);
+        printf(TR("nothing written\n", "何も書き込んでいません\n"));
         session_end(1);
         goto out;
     }
-    printf("the target has the expected original firmware\n");
-    if (!save_orig_backup(p, img)) {
-        printf("nothing written\n");
+    printf(TR("the target has the expected original firmware\n", "ターゲットは期待する購入時のファームウェアです\n"));
+    if (!save_orig_backup(img)) {
+        printf(TR("nothing written\n", "何も書き込んでいません\n"));
         session_end(1);
         goto out;
     }
     if (!patch_apply(p, img, nw)) {
-        printf("nothing written\n");
+        printf(TR("nothing written\n", "何も書き込んでいません\n"));
         session_end(1);
         goto out;
     }
-    printf("patch applied in memory: %d sectors, new SHA-256 matches\n", p->nsec);
+    printf(TR("patch applied in memory: %d sectors, new SHA-256 matches\n", "メモリ上で差分を適用しました: %d セクタ、新しい SHA-256 が一致\n"), p->nsec);
     if (!do_write) {
         ok = 1;
         session_end(1);
@@ -690,7 +678,7 @@ static int cmd_write(const patch_t *p, int do_write) {
         int r = write_sector(a, nw + a, p->sec[i].crc_orig, p->sec[i].crc_new);
 
         if (r < 0) {
-            printf("STOPPED at 0x%05X after %d sectors. Run restore with the backup to undo\n", a, wrote);
+            printf(TR("STOPPED at 0x%05X after %d sectors. Run restore with this unit's origin_<BTIF>.bin to undo\n", "STOPPED: 0x%05X で停止しました (%d セクタを書き込んだあと)。元に戻すには、このターゲットの origin_<BTIF>.bin で restore を実行してください\n"), a, wrote);
             session_end(0);
             summary(t0);
             goto out;
@@ -698,10 +686,10 @@ static int cmd_write(const patch_t *p, int do_write) {
         wrote += r;
     }
     if (g_o.dry) {
-        printf("dry run: %d sectors would be written\n", wrote);
+        printf(TR("dry run: %d sectors would be written\n", "ドライラン: %d セクタを書き込む予定\n"), wrote);
         ok = 1;
     } else {
-        printf("%d sectors written\n", wrote);
+        printf(TR("%d sectors written\n", "%d セクタを書き込みました\n"), wrote);
         ok = verify_all(nw);
     }
     session_end(ok);
@@ -724,7 +712,7 @@ static int cmd_restore(const patch_t *p, const char *bpath) {
     if (!bk || !img || !want) goto out;
     // 控えは元の像 (dump1.bin と同じ、除く範囲のほかは) でなければならない
     if (!patch_check_orig(p, bk)) {
-        printf("%s is not an original image, nothing done\n", bpath);
+        printf(TR("%s is not an original image, nothing done\n", "%s は購入時のイメージではありません。何もしていません\n"), bpath);
         goto out;
     }
     if (!session_start(p)) goto out;
@@ -734,7 +722,9 @@ static int cmd_restore(const patch_t *p, const char *bpath) {
         goto out;
     }
     if (!patch_same_unit(p, img, bk)) {
-        printf("the VM or BTIF differs from %s (another unit?)%s\n", bpath, g_o.force ? ", --force: go on" : ", nothing done");
+        print_unit(img);
+        printf(TR("the VM or BTIF differs from %s (another unit?)%s\n", "VM か BTIF が %s と一致しません (別のターゲット?)%s\n"), bpath,
+               g_o.force ? TR(", --force: go on", "。--force が指定されているため続行します") : TR(", nothing done", "。何もしていません"));
         if (!g_o.force) {
             session_end(1);
             goto out;
@@ -747,12 +737,12 @@ static int cmd_restore(const patch_t *p, const char *bpath) {
 
         memcpy(want + a, bk + a, PATCH_SECT);
         if (memcmp(img + a, bk + a, PATCH_SECT) == 0) {
-            printf("0x%05X: same as the backup\n", a);
+            printf(TR("0x%05X: same as the backup\n", "0x%05X: バックアップと同じ内容です\n"), a);
             continue;
         }
         r = write_sector(a, bk + a, jl_crc16(0xFFFFu, img + a, PATCH_SECT), jl_crc16(0xFFFFu, bk + a, PATCH_SECT));
         if (r < 0) {
-            printf("STOPPED at 0x%05X after %d sectors\n", a, wrote);
+            printf(TR("STOPPED at 0x%05X after %d sectors\n", "STOPPED: 0x%05X で停止しました (%d セクタを書き込んだあと)\n"), a, wrote);
             session_end(0);
             summary(t0);
             goto out;
@@ -760,10 +750,10 @@ static int cmd_restore(const patch_t *p, const char *bpath) {
         wrote += r;
     }
     if (g_o.dry) {
-        printf("dry run: %d sectors would be restored\n", wrote);
+        printf(TR("dry run: %d sectors would be restored\n", "ドライラン: %d セクタを元に戻す予定\n"), wrote);
         ok = 1;
     } else {
-        printf("%d sectors restored\n", wrote);
+        printf(TR("%d sectors restored\n", "%d セクタを元に戻しました\n"), wrote);
         ok = verify_all(want);
     }
     session_end(ok);
@@ -775,6 +765,51 @@ out:
     return ok;
 }
 
+// id (2027/01/01): 台を見分ける目印の BTIF (0x7EF00 の 10 バイト) を表示する。512KB は読まない。
+// 0x7EF00 の 1 ブロック (256 バイト) を 2 回読み、先頭の 10 バイトが一致したときだけ表示する。
+// 表示の並びは backup_<BTIF>_<連番>.bin、origin_<BTIF>.bin と vbpc の dump\orig\<BTIF>.bin と同じ。
+// <backup-dir>/origin_<BTIF>.bin (この台の購入時の控え) があるかも知らせる。最後に RESET でアプリを起こす
+static int cmd_id(const patch_t *p) {
+    uint8_t a[256];
+    uint8_t b[256];
+    char id[24];
+    char path[512];
+    uint8_t *bk;
+    int ok = 0;
+    int ff = 1;
+    int i;
+
+    if (!session_start(p)) return 0;
+    if (x_read(0x7EF00, a, 256) != JL_ST_OK || x_read(0x7EF00, b, 256) != JL_ST_OK) {
+        printf(TR("READ 0x7EF00 failed\n", "READ 0x7EF00 に失敗しました\n"));
+        goto done;
+    }
+    if (memcmp(a, b, 10) != 0) {
+        printf(TR("two reads of BTIF (0x7EF00) differ\n", "BTIF (0x7EF00) を 2 回読んだ値が一致しません\n"));
+        goto done;
+    }
+    for (i = 0; i < 10; i++) {
+        snprintf(id + 2 * i, 3, "%02x", a[i]);
+        if (a[i] != 0xFF) ff = 0;
+    }
+    printf(TR("BTIF (0x7EF00, 10 bytes): %s\n", "BTIF (0x7EF00、10 バイト): %s\n"), id);
+    if (ff) printf(TR("WARNING: BTIF is blank (all FF): this unit cannot be told from others\n", "WARNING: BTIF が空 (すべて FF) です。このターゲットをほかのターゲットと区別できません\n"));
+    // 購入時の控えは BTIF の名前で探す (2027/01/02、前は backup.bin の BTIF と比べた)。読めるかも確かめる
+    bk_origin_name(g_o.backup_dir, id, path, sizeof path);
+    if (access(path, F_OK) != 0) {
+        printf(TR("original firmware of this unit: not found (%s)\n", "このターゲットの購入時のファームウェア: 見つかりません (%s)\n"), path);
+    } else if ((bk = read_image(path)) == 0) {
+        printf(TR("%s: cannot be read\n", "%s: 読み込めません\n"), path);
+    } else {
+        printf(TR("original firmware of this unit: %s\n", "このターゲットの購入時のファームウェア: %s\n"), path);
+        free(bk);
+    }
+    ok = 1;
+done:
+    session_end(1);
+    return ok;
+}
+
 static int cmd_read(const patch_t *p, const char *out) {
     uint8_t *img = malloc(PATCH_FLASH);
     int ok = 0;
@@ -782,10 +817,144 @@ static int cmd_read(const patch_t *p, const char *out) {
     if (!img) return 0;
     if (!session_start(p)) goto done;
     ok = read_two(img) && write_file(out, img, PATCH_FLASH);
-    if (ok) printf("saved to %s\n", out);
+    if (ok) printf(TR("saved to %s\n", "%s に保存しました\n"), out);
     session_end(1);
 done:
     free(img);
+    return ok;
+}
+
+// ---- 組み込みのローダ (2027/01/02) ----
+// read (.jlp 無し) と clone は、.jlp の代わりに、ローダと表だけを入れた patch_t を作って session_start に渡す。
+// session_start はローダの MAP の答えが p->map と同じかを確かめるので、全セクタ用 (16 バイトすべて 0xFF) と
+// 読み出し専用 (すべて 0) のローダの取り違えも、そこで止まる
+static uint8_t g_ldbuf[0x900];
+
+static void builtin_loader(patch_t *p, int all) {
+    const uint32_t *w = all ? g_loader_all : g_loader_ro;
+    uint32_t n = all ? (uint32_t)(sizeof g_loader_all / sizeof g_loader_all[0])
+                     : (uint32_t)(sizeof g_loader_ro / sizeof g_loader_ro[0]);
+    uint32_t i;
+
+    memset(p, 0, sizeof *p);
+    // 配列の値は、小さい番地のバイトを下位に並べた 32 ビット (tools/bin2c.pl)。isp_load_start と同じ並びに戻す
+    for (i = 0; i < n && i * 4u + 3u < sizeof g_ldbuf; i++) {
+        g_ldbuf[i * 4u] = (uint8_t)w[i];
+        g_ldbuf[i * 4u + 1u] = (uint8_t)(w[i] >> 8);
+        g_ldbuf[i * 4u + 2u] = (uint8_t)(w[i] >> 16);
+        g_ldbuf[i * 4u + 3u] = (uint8_t)(w[i] >> 24);
+    }
+    p->loader = g_ldbuf;
+    p->loader_len = i * 4u;
+    memset(p->map, all ? 0xFF : 0x00, sizeof p->map);
+}
+
+// ---- clone <512KB の像.bin>: ヘッダ、VM、BTIF、key_mac を含む全セクタを像のとおりに書く (2027/01/02) ----
+//
+// CLAUDE.md の「安全上の注意」の「全体の書き込み」による。vbpc の clone と同じ考え方で、違いは次のとおり:
+//   - 全セクタ用のローダ (jlloader.c の WR_ALL=1) を使う。ISP は ROM が受けるので、Flash の中身が壊れても
+//     もう一度 ISP に入って書き直せる見込み (ヘッダを消した台で ISP に入れるかは未確認)
+//   - CLONE の確かめは、ISP に入る前にする (ローダを待たせないため)。書くセクタの一覧は --dry-run で先に見る
+// 1. 像を読み、CLONE と打ってもらう (--dry-run では聞かない)
+// 2. ISP に入り、512KB を 2 回読んで一致を確かめ、控え backup_<BTIF>_<連番>.bin を残す (同じ中身の控えがあれば作らない)
+// 3. 書く中身 nw = 像。既定では台の BTIF (0x7EF00-0x7FEFF) を nw に差し込む (--copy-btif のときは像のまま)。key_mac は像のまま
+// 4. いまの中身と違うセクタ (--all ならすべて) を、番地の大きい方から書く (ヘッダ 0x0000 を最後に)。
+//    セクタごとに消去、書き込み、CRC の確認 (write_sector、SECT_TRIES 回までやり直す)
+// 5. 512KB を読み直し、nw と全体を比べる
+#define BTIF_LO 0x7EF00u
+#define BTIF_HI 0x7FF00u
+
+static void print_btif(const char *what, const uint8_t *img) {
+    int i;
+
+    printf(TR("BTIF of %s: ", "%sの BTIF: "), what);
+    for (i = 0; i < 10; i++) printf("%02x", img[BTIF_LO + (uint32_t)i]);
+    printf("\n");
+}
+
+static int cmd_clone(const patch_t *p, const char *path) {
+    uint8_t *src = read_image(path);
+    uint8_t *img = malloc(PATCH_FLASH);
+    uint8_t *nw = malloc(PATCH_FLASH);
+    char ans[32];
+    uint64_t t0;
+    uint32_t a;
+    int n = 0;
+    int wrote = 0;
+    int ok = 0;
+    int s;
+
+    if (!src || !img || !nw) goto out;
+    if (!g_o.dry) {
+        printf(TR("clone writes %s to the whole flash, the header (0x00000), VM and key_mac included%s.\n"
+                  "If writing stops in the middle, the unit may not start until it is written again with vbpi.\n",
+                  "clone は %s を Flash の全体に書き込みます。ヘッダ (0x00000)、VM、key_mac も書き込みます%s。\n"
+                  "途中で止まると、vbpi で書き直すまでターゲットが起動しないおそれがあります。\n"),
+               path, g_o.copy_btif ? TR(", and BTIF too (--copy-btif)", "。BTIF も書き込みます (--copy-btif)")
+                                   : TR(" (the unit keeps its BTIF)", " (ターゲットの BTIF は保持します)"));
+        if (g_o.yes) {
+            printf(TR("--yes: going on as if CLONE was typed\n", "--yes: CLONE が入力されたものとして続行します\n"));
+        } else {
+            printf(TR("Type CLONE and Enter to go on (anything else stops): ", "続行するには CLONE と入力して Enter を押してください (それ以外は中止): "));
+        }
+        fflush(stdout);
+        if (!g_o.yes && (fgets(ans, sizeof ans, stdin) == NULL || strcmp(ans, "CLONE\n") != 0)) {
+            printf(TR("stopped; nothing done\n", "中止しました。何もしていません\n"));
+            goto out;
+        }
+    }
+    if (!session_start(p)) goto out;
+    t0 = hal_ns();
+    if (!read_two(img) || !save_backup(img)) {
+        session_end(0);
+        goto out;
+    }
+    memcpy(nw, src, PATCH_FLASH);
+    print_btif(TR("the target", "ターゲット"), img);
+    print_btif(TR("the image", "イメージ"), src);
+    if (g_o.copy_btif) {
+        printf(TR("WARNING: --copy-btif: BTIF is written from the image; this unit will have the image's BTIF\n", "WARNING: --copy-btif: BTIF をイメージから書き込みます。このターゲットの BTIF はイメージのものになります\n"));
+    } else {
+        memcpy(nw + BTIF_LO, img + BTIF_LO, BTIF_HI - BTIF_LO);
+        printf(TR("BTIF (0x%05X-0x%05X) keeps the target's value\n", "BTIF (0x%05X-0x%05X) はターゲットの値を保持します\n"), BTIF_LO, BTIF_HI - 1u);
+    }
+    for (s = (int)PATCH_NSECT - 1; s >= 0; s--) {
+        a = (uint32_t)s * PATCH_SECT;
+        if (g_o.all || memcmp(nw + a, img + a, PATCH_SECT) != 0) n++;
+    }
+    printf(TR("%d sectors to write%s, from high to low addresses\n", "書き込むセクタ %d%s。アドレスの大きい方から書き込みます\n"), n, g_o.all ? " (--all)" : "");
+    for (s = (int)PATCH_NSECT - 1; s >= 0; s--) {
+        int r;
+
+        a = (uint32_t)s * PATCH_SECT;
+        if (!g_o.all && memcmp(nw + a, img + a, PATCH_SECT) == 0) continue;
+        r = write_sector(a, nw + a, jl_crc16(0xFFFFu, img + a, PATCH_SECT), jl_crc16(0xFFFFu, nw + a, PATCH_SECT));
+        if (r < 0) {
+            printf(TR("STOPPED at 0x%05X after %d sectors. Do not give up: run the same clone again\n"
+                      "(the backup above has the contents before clone)\n",
+                      "STOPPED: 0x%05X で停止しました (%d セクタを書き込んだあと)。同じ clone をもう一度実行してください\n"
+                      "(上のバックアップに clone 前の内容があります)\n"), a, wrote);
+            session_end(0);
+            summary(t0);
+            goto out;
+        }
+        wrote += r;
+    }
+    if (g_o.dry) {
+        printf(TR("dry run: %d sectors would be written\n", "ドライラン: %d セクタを書き込む予定\n"), wrote);
+        ok = 1;
+    } else {
+        printf(TR("%d sectors written\n", "%d セクタを書き込みました\n"), wrote);
+        ok = verify_all(nw);
+        if (ok) printf(TR("the whole flash matches the image%s\n", "Flash の全体がイメージ%sと一致しました\n"),
+                       g_o.copy_btif ? "" : TR(" (with the target's BTIF)", " (ターゲットの BTIF を入れたもの)"));
+    }
+    session_end(ok);
+    summary(t0);
+out:
+    free(src);
+    free(img);
+    free(nw);
     return ok;
 }
 
@@ -894,7 +1063,7 @@ static int cmd_cmdtest(const patch_t *p, uint32_t n) {
                     return 0;
                 }
                 if (jl_resync(4000) < 0) {
-                    printf("cannot resync with the loader\n");
+                    printf(TR("cannot resync with the loader\n", "ローダとの同期を回復できません\n"));
                     session_end(0);
                     return 0;
                 }
@@ -918,10 +1087,10 @@ static int cmd_apply(const patch_t *p, const char *in, const char *out) {
     int ok = 0;
 
     if (img && patch_is_new(p, img)) {
-        printf("%s already has the new firmware\n", in);
+        printf(TR("%s already has the new firmware\n", "%s はすでに新しいファームウェアです\n"), in);
     } else if (img && nw && patch_check_orig(p, img) && patch_apply(p, img, nw)) {
         ok = write_file(out, nw, PATCH_FLASH);
-        if (ok) printf("%s: %d sectors patched, new SHA-256 matches\n", out, p->nsec);
+        if (ok) printf(TR("%s: %d sectors patched, new SHA-256 matches\n", "%s: %d セクタに差分を適用しました。新しい SHA-256 が一致\n"), out, p->nsec);
     }
     free(img);
     free(nw);
@@ -941,11 +1110,51 @@ static void cmd_info(const patch_t *p) {
 }
 
 static void usage(void) {
+    if (g_ja) {
+        printf("vbpi - Raspberry Pi の GPIO から ISP で VB6816D (BR25) の Flash に書き込みます\n\n"
+           "使い方: sudo ./vbpi [オプション] check <差分.jlp>\n"
+           "        sudo ./vbpi [オプション] write <差分.jlp>\n"
+           "        sudo ./vbpi [オプション] restore <差分.jlp> <origin_BTIF.bin>\n"
+           "        sudo ./vbpi [オプション] read <差分.jlp> <出力.bin>\n"
+           "        sudo ./vbpi [オプション] read <出力.bin>   (組み込みの読み出し専用ローダを使用。差分ファイルは不要)\n"
+           "        sudo ./vbpi [オプション] clone <イメージ.bin>   (使えるオプション: --dry-run、--copy-btif、--all、--yes)\n"
+           "                          (512KB のイメージを全体に書き込みます。ヘッダ、VM、key_mac も書き込みます。組み込みの全セクタ用ローダを使用。\n"
+           "                          --copy-btif を指定しなければターゲットの BTIF を保持します。CLONE と入力すると続行。--yes なら入力は不要)\n"
+           "        sudo ./vbpi [オプション] id <差分.jlp>   (ターゲットの BTIF (0x7EF00 の 10 バイト) を表示します。512KB は読み出しません)\n"
+           "        sudo ./vbpi [オプション] bench <差分.jlp> [kb]   (kb KB (既定 64) を 25k-200kHz で読み出します。--clk を指定するとそのクロックだけ)\n"
+           "        sudo ./vbpi [オプション] cmdtest <差分.jlp> [n]   (テーブル外の 0x7D000 へ PROG のフレームを n 個 (既定 200) 送ります)\n"
+           "        ./vbpi apply <差分.jlp> <入力.bin> <出力.bin>   (ターゲットは不要、試験用)\n"
+           "        ./vbpi info <差分.jlp>\n"
+           "オプション:\n"
+           "  --dp <gpio>        D+ (ISP のクロック)、既定 17 (ヘッダピン 11 番)\n"
+           "  --dm <gpio>        D- (ISP のデータ)、既定 27 (13 番)\n"
+           "  --pu <gpio>        4.7k ohm のプルアップの電源、既定 22 (15 番)\n"
+           "  --pwr <gpio>       ターゲットの電源スイッチ (HIGH = オン)。既定はなし (手動で操作)\n"
+           "  --isp-clk <hz>     ISP のクロック、既定 50000\n"
+           "  --clk <hz>         ローダの応答のクロック、既定 200000\n"
+           "  --sym-tol <us>     シンボルの LOW の許容誤差、既定 2 (0 = 確認しない)\n"
+           "  --ts <us>, --tl <us>  コマンドのシンボル 0 と 1 の LOW、既定 4 と 40 (tl >= 2 ts + 2)\n"
+           "  --timeout <秒>     チップ ID の待ち時間、既定 60\n"
+           "  --backup-dir <d>   512KB のバックアップの保存先、既定 backup (無ければ作成します)\n"
+           "  --dry-run          ERASE と PROG を送信しません\n"
+           "  --all              clone: 内容が同じセクタも書き込みます\n"
+           "  --copy-btif        clone: イメージの BTIF (0x7EF00-0x7FEFF) も書き込みます\n"
+           "  --yes              clone: CLONE の入力を省きます\n"
+           "  --force            VM か BTIF がバックアップと一致しなくても restore します\n"
+           "  --dp-push          ローダとの通信中、D+ の HIGH をプッシュプルで駆動します\n"
+           "  --diag             READ の誤った応答を、読み直した正しい応答と比較して表示します\n");
+        return;
+    }
     printf("vbpi - write the VB6816D (BR25) flash through ISP from Raspberry Pi GPIO\n\n"
            "usage: sudo ./vbpi [options] check <patch.jlp>\n"
            "       sudo ./vbpi [options] write <patch.jlp>\n"
-           "       sudo ./vbpi [options] restore <patch.jlp> <backup.bin>\n"
+           "       sudo ./vbpi [options] restore <patch.jlp> <origin_BTIF.bin>\n"
            "       sudo ./vbpi [options] read <patch.jlp> <out.bin>\n"
+           "       sudo ./vbpi [options] read <out.bin>   (the built-in read-only loader; no patch file)\n"
+           "       sudo ./vbpi [options] clone <image.bin>   (options here: --dry-run, --copy-btif, --all, --yes)\n"
+           "                          (write a whole 512KB image, header, VM and key_mac included, with the built-in\n"
+           "                          all-sector loader; the unit keeps its BTIF unless --copy-btif; type CLONE to go on, or --yes)\n"
+           "       sudo ./vbpi [options] id <patch.jlp>   (show the unit's BTIF (0x7EF00, 10 bytes); reads no 512KB)\n"
            "       sudo ./vbpi [options] bench <patch.jlp> [kb]   (read kb KB (default 64) at 25k-200kHz, or at --clk only)\n"
            "       sudo ./vbpi [options] cmdtest <patch.jlp> [n]   (n PROG frames (default 200) to 0x7D000, outside the map)\n"
            "       ./vbpi apply <patch.jlp> <in.bin> <out.bin>   (no target, for tests)\n"
@@ -960,8 +1169,11 @@ static void usage(void) {
            "  --sym-tol <us>     symbol LOW tolerance, default 2 (0 = do not check)\n"
            "  --ts <us>, --tl <us>  command symbol LOW for 0 and 1, default 4 and 40 (tl >= 2 ts + 2)\n"
            "  --timeout <s>      wait for the chip ID, default 60\n"
-           "  --backup-dir <d>   where the 512KB backup goes, default .\n"
+           "  --backup-dir <d>   where the 512KB backups go, default backup (made if missing)\n"
            "  --dry-run          send no ERASE or PROG\n"
+           "  --all              clone: also write the sectors that are already the same\n"
+           "  --copy-btif        clone: also write BTIF (0x7EF00-0x7FEFF) from the image\n"
+           "  --yes              clone: do not ask for CLONE\n"
            "  --force            restore even if the VM or BTIF differs from the backup\n"
            "  --dp-push          drive D+ high (push-pull) while talking to the loader\n"
            "  --diag             compare each bad READ response with the good one read again\n");
@@ -988,6 +1200,7 @@ int main(int argc, char **argv) {
     // | tee などのパイプに出すと、標準出力はバッファが満ちるまで溜める方式になり、"waiting 5 s" やチップ ID の行が
     // 十数秒遅れて出る (2026/12/31)。行ごとに出す。表示は命令と命令の間だけで、通信の途中では出さないので時間には響かない
     setvbuf(stdout, NULL, _IOLBF, 0);
+    lang_init();
     if (!p) return 2;
     g_o.pins.dp = 17;
     g_o.pins.dm = 27;
@@ -1001,7 +1214,7 @@ int main(int argc, char **argv) {
     // 「長」は 12us から 40us にした (2026/12/30、cmdtest の t1.log)。Pi 3 では記号の LOW が 4us を超えて延びることが
     // 1 秒に約 70 回あり、12us (しきい値までの余裕 4us) では PROG の命令の約 6 割が化けた。40us (余裕 18us) で 97-99% 届く
     g_o.tl_us = 40;
-    g_o.backup_dir = ".";
+    g_o.backup_dir = BK_DEFAULT;
     for (i = 1; i < argc && strncmp(argv[i], "--", 2) == 0; i++) {
         const char *a = argv[i];
         int has = i + 1 < argc;
@@ -1014,6 +1227,12 @@ int main(int argc, char **argv) {
             g_o.dp_push = 1;
         } else if (strcmp(a, "--diag") == 0) {
             g_o.diag = 1;
+        } else if (strcmp(a, "--all") == 0) {
+            g_o.all = 1;
+        } else if (strcmp(a, "--copy-btif") == 0) {
+            g_o.copy_btif = 1;
+        } else if (strcmp(a, "--yes") == 0) {
+            g_o.yes = 1;
         } else if (strcmp(a, "--backup-dir") == 0 && has) {
             g_o.backup_dir = argv[++i];
         } else if (has && num(argv[i + 1], &v)) {
@@ -1032,11 +1251,11 @@ int main(int argc, char **argv) {
             else if (strcmp(a, "--tl") == 0) g_o.tl_us = v;
             else if (strcmp(a, "--timeout") == 0) g_o.timeout_s = v;
             else {
-                printf("unknown option %s\n", a);
+                printf(TR("unknown option %s\n", "不明なオプション %s です\n"), a);
                 return 2;
             }
         } else {
-            printf("bad option %s\n", a);
+            printf(TR("bad option %s\n", "オプション %s が正しくありません\n"), a);
             usage();
             return 2;
         }
@@ -1053,27 +1272,47 @@ int main(int argc, char **argv) {
         for (a = 0; a < 4; a++) {
             if (a == 3 && pins[a] < 0) continue;
             if (pins[a] < 2 || pins[a] > 27) {
-                printf("GPIO %d: use 2-27\n", pins[a]);
+                printf(TR("GPIO %d: use 2-27\n", "GPIO %d: 2-27 を指定してください\n"), pins[a]);
                 return 2;
             }
             for (b = 0; b < a; b++) {
                 if (pins[a] == pins[b]) {
-                    printf("GPIO %d is used twice\n", pins[a]);
+                    printf(TR("GPIO %d is used twice\n", "GPIO %d が重複しています\n"), pins[a]);
                     return 2;
                 }
             }
         }
     }
     if (g_o.pins.isp_hz < 1000 || g_o.pins.isp_hz > 100000 || g_o.clk_hz < 1000 || g_o.clk_hz > 200000) {
-        printf("clock out of range (ISP 1000-100000 Hz, loader 1000-200000 Hz)\n");
+        printf(TR("clock out of range (ISP 1000-100000 Hz, loader 1000-200000 Hz)\n", "クロックが範囲外です (ISP は 1000-100000 Hz、ローダは 1000-200000 Hz)\n"));
         return 2;
     }
     // ローダは物差しの「長」が「短」の 2 倍未満なら SYNC の誤りにする。余裕を見て 2 倍 + 2us 以上
     if (g_o.ts_us < 2 || g_o.tl_us < g_o.ts_us * 2u + 2u || g_o.tl_us > 200) {
-        printf("symbol length out of range (ts >= 2, tl >= 2 ts + 2, tl <= 200 us)\n");
+        printf(TR("symbol length out of range (ts >= 2, tl >= 2 ts + 2, tl <= 200 us)\n", "シンボルの長さが範囲外です (ts >= 2、tl >= 2 ts + 2、tl <= 200 us)\n"));
         return 2;
     }
     if (i >= argc) {
+        usage();
+        return 2;
+    }
+    // clone の --all、--copy-btif、--yes は clone だけ (ほかの命令で書く範囲を変えないため)
+    if ((g_o.all || g_o.copy_btif || g_o.yes) && strcmp(cmd, "clone") != 0) {
+        printf(TR("--all, --copy-btif and --yes are only for clone\n", "--all、--copy-btif、--yes は clone でのみ使えます\n"));
+        return 2;
+    }
+    // .jlp を使わない命令 (2027/01/02): read <out.bin> は読み出し専用の、clone <image.bin> は全セクタ用の組み込みのローダ
+    if ((strcmp(cmd, "read") == 0 || strcmp(cmd, "clone") == 0) && argc - i == 1) {
+        if (g_o.force) {
+            printf(TR("--force is not for %s\n", "--force は %s には使えません\n"), cmd);
+            return 2;
+        }
+        builtin_loader(p, strcmp(cmd, "clone") == 0);
+        ok = strcmp(cmd, "clone") == 0 ? cmd_clone(p, argv[i]) : cmd_read(p, argv[i]);
+        free(p);
+        return ok ? 0 : 1;
+    }
+    if (strcmp(cmd, "clone") == 0) {
         usage();
         return 2;
     }
@@ -1085,6 +1324,7 @@ int main(int argc, char **argv) {
     else if (strcmp(cmd, "write") == 0 && argc - i == 1) ok = cmd_write(p, 1);
     else if (strcmp(cmd, "restore") == 0 && argc - i == 2) ok = cmd_restore(p, argv[i + 1]);
     else if (strcmp(cmd, "read") == 0 && argc - i == 2) ok = cmd_read(p, argv[i + 1]);
+    else if (strcmp(cmd, "id") == 0 && argc - i == 1) ok = cmd_id(p);
     else if (strcmp(cmd, "bench") == 0 && argc - i == 1) ok = cmd_bench(p, 64);
     else if (strcmp(cmd, "cmdtest") == 0 && argc - i == 1) ok = cmd_cmdtest(p, 200);
     else if (strcmp(cmd, "cmdtest") == 0 && argc - i == 2 && num(argv[i + 1], &kb) && kb >= 1 && kb <= 10000) ok = cmd_cmdtest(p, kb);
